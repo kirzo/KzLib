@@ -86,9 +86,23 @@ AKzInvisibleWall::AKzInvisibleWall()
 	{
 		DirectionArrow->ArrowColor = FColor::Red;
 		DirectionArrow->ArrowSize = 2.0f;
+		DirectionArrow->SetUsingAbsoluteRotation(true);
+		DirectionArrow->SetUsingAbsoluteScale(true);
 		DirectionArrow->SetupAttachment(WallComponent);
 	}
 #endif
+}
+
+FVector AKzInvisibleWall::GetCrossingDirection() const
+{
+	if (bWorldAxis)
+	{
+		return Axis.GetSafeNormal();
+	}
+
+	// In the wall's frame, flipped too when the wall is mirrored with a negative scale.
+	const FVector Mirrored = Axis * WallComponent->GetComponentScale().GetSignVector();
+	return WallComponent->GetComponentTransform().TransformVectorNoScale(Mirrored).GetSafeNormal();
 }
 
 void AKzInvisibleWall::SetEnabled_Implementation(bool bNewEnabled)
@@ -166,7 +180,12 @@ void AKzInvisibleWall::Refresh()
 #if WITH_EDITORONLY_DATA
 	if (DirectionArrow)
 	{
-		DirectionArrow->SetVisibility(bOneWay);
+		const FVector Direction = GetCrossingDirection();
+		DirectionArrow->SetVisibility(bOneWay && !Direction.IsZero());
+		if (!Direction.IsZero())
+		{
+			DirectionArrow->SetWorldRotation(Direction.Rotation());
+		}
 	}
 #endif
 }
@@ -186,16 +205,49 @@ void AKzInvisibleWall::ReleaseNearby()
 
 bool AKzInvisibleWall::IsCrossing(const UPrimitiveComponent& Mover, bool bWasCrossing) const
 {
-	// The arrow's way, flipped too when the wall is mirrored with a negative scale.
-	const FVector Forward = WallComponent->GetComponentTransform().GetScaledAxis(EAxis::X).GetSafeNormal();
-	const double Ahead = FVector::DotProduct(Mover.GetComponentLocation() - WallComponent->GetComponentLocation(), Forward);
-	if (Ahead < 0.0)
+	const FVector Direction = GetCrossingDirection();
+	if (Direction.IsZero())
+	{
+		return false;
+	}
+
+	// Where the mover's own line along Axis enters and leaves the wall grown by its reach, so a slanted wall has its faces where the mover meets them.
+	const FQuat Rotation = WallComponent->GetComponentQuat();
+	const FVector Start = Rotation.UnrotateVector(Mover.GetComponentLocation() - WallComponent->GetComponentLocation());
+	const FVector LocalDirection = Rotation.UnrotateVector(Direction);
+	const FVector Extent = WallComponent->GetScaledBoxExtent().GetAbs() + FVector(GetReach(Mover, Direction));
+
+	double Enter = -UE_DOUBLE_BIG_NUMBER;
+	double Exit = UE_DOUBLE_BIG_NUMBER;
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		if (FMath::IsNearlyZero(LocalDirection[Index]))
+		{
+			if (FMath::Abs(Start[Index]) > Extent[Index])
+			{
+				return bWasCrossing;
+			}
+			continue;
+		}
+
+		const double Near = (-Extent[Index] - Start[Index]) / LocalDirection[Index];
+		const double Far = (Extent[Index] - Start[Index]) / LocalDirection[Index];
+		Enter = FMath::Max(Enter, FMath::Min(Near, Far));
+		Exit = FMath::Min(Exit, FMath::Max(Near, Far));
+	}
+
+	// Beside the wall the line misses it, and the mover keeps what it was doing.
+	if (Enter > Exit)
+	{
+		return bWasCrossing;
+	}
+
+	// The wall ahead: behind it. All of it behind: through, once its back clears the far face. In it: as it was.
+	if (Enter >= 0.0)
 	{
 		return true;
 	}
-
-	// Through once its back clears the wall's front face.
-	return bWasCrossing && Ahead < FMath::Abs(WallComponent->GetScaledBoxExtent().X) + GetReach(Mover, Forward);
+	return Exit > 0.0 && bWasCrossing;
 }
 
 void AKzInvisibleWall::HandleNearbyBegin(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
