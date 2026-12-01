@@ -165,6 +165,12 @@ FBoxSphereBounds UKzShapeComponent::CalcBounds(const FTransform& LocalToWorld) c
 		return FBoxSphereBounds(LocalToWorld.GetLocation(), FVector::ZeroVector, 0.0);
 	}
 
+	// The renderer culls zero sized bounds, so a point takes those of the cross it is drawn as
+	if (Shape.IsA<FKzPoint>())
+	{
+		return FBoxSphereBounds(LocalToWorld.GetLocation(), FVector(FKzPoint::DrawSize), FKzPoint::DrawSize);
+	}
+
 	return (Shape * LocalToWorld.GetScale3D()).GetBoundingBox(LocalToWorld);
 }
 

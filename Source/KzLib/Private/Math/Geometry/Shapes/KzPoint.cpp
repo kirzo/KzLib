@@ -4,17 +4,11 @@
 #include "DrawDebugHelpers.h"
 #include "PrimitiveDrawingUtils.h"
 
-namespace
-{
-	/** Half the length, in cm, of each arm of the cross a point is drawn as. */
-	constexpr float PointDrawSize = 10.0f;
-}
-
 void FKzPoint::DrawDebug(const UWorld* InWorld, FVector const& Position, const FQuat& Rotation, FColor const& Color, bool bPersistentLines, float LifeTime, uint8 DepthPriority, float Thickness) const
 {
 	for (const FVector& Axis : { Rotation.GetAxisX(), Rotation.GetAxisY(), Rotation.GetAxisZ() })
 	{
-		DrawDebugLine(InWorld, Position - Axis * PointDrawSize, Position + Axis * PointDrawSize, Color, bPersistentLines, LifeTime, DepthPriority, Thickness);
+		DrawDebugLine(InWorld, Position - Axis * DrawSize, Position + Axis * DrawSize, Color, bPersistentLines, LifeTime, DepthPriority, Thickness);
 	}
 }
 
@@ -23,7 +17,7 @@ void FKzPoint::DrawWire(FPrimitiveDrawInterface* PDI, const FMatrix& LocalToWorl
 	const FVector Origin = LocalToWorld.GetOrigin();
 	for (const EAxis::Type Axis : { EAxis::X, EAxis::Y, EAxis::Z })
 	{
-		const FVector Arm = LocalToWorld.GetUnitAxis(Axis) * PointDrawSize;
+		const FVector Arm = LocalToWorld.GetUnitAxis(Axis) * DrawSize;
 		PDI->DrawLine(Origin - Arm, Origin + Arm, Color, DepthPriority, Thickness);
 	}
 }

@@ -14,6 +14,9 @@ struct KZLIB_API FKzPoint : public FKzShape
 {
 	GENERATED_BODY()
 
+	/** Half the length, in cm, of each arm of the cross a point is drawn as. */
+	static constexpr float DrawSize = 10.0f;
+
 	virtual bool IsZeroExtent() const override
 	{
 		return true;
