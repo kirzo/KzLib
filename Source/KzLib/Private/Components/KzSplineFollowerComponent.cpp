@@ -14,6 +14,9 @@ namespace
 {
 	/** How far short of a limit the follower stops, so it stays on its side and can still move away. */
 	constexpr float LimitMargin = 0.1f;
+
+	/** How close to a stop counts as on it. */
+	constexpr float StopTolerance = 0.01f;
 }
 
 UKzSplineFollowerComponent::UKzSplineFollowerComponent(const FObjectInitializer& ObjectInitializer)
@@ -242,7 +245,7 @@ bool UKzSplineFollowerComponent::BeginMove(bool bTeleport)
 	return bStuck;
 }
 
-bool UKzSplineFollowerComponent::FinishMove(float NewDistance, float DeltaTime, bool bStuck)
+void UKzSplineFollowerComponent::FinishMove(float NewDistance, float DeltaTime, bool bStuck)
 {
 	TOptional<float> Low;
 	TOptional<float> High;
@@ -278,8 +281,6 @@ bool UKzSplineFollowerComponent::FinishMove(float NewDistance, float DeltaTime, 
 		}
 	}
 	MoveToDistance(CurrentDistance, bTeleported ? 0.0f : DeltaTime);
-
-	return LimitedDistance != NewDistance;
 }
 
 float UKzSplineFollowerComponent::ApplyBrake(float Distance, float DeltaTime, const TOptional<float>& Low, const TOptional<float>& High)
@@ -287,21 +288,22 @@ float UKzSplineFollowerComponent::ApplyBrake(float Distance, float DeltaTime, co
 	const float GoalSpeed = DeltaTime > 0.0f ? (Distance - LastGoal) / DeltaTime : 0.0f;
 	LastGoal = Distance;
 
-	if (!bBrake || Mode == EKzSplineFollowMode::Speed || bTeleported || DeltaTime <= 0.0f || !GetWorld()->IsGameWorld())
+	// Following a target, the editor previews where it settles; at a set speed it previews the motion.
+	const bool bSetSpeed = Mode == EKzSplineFollowMode::Speed;
+	if (!bBrake || bTeleported || DeltaTime <= 0.0f || (!bSetSpeed && !GetWorld()->IsGameWorld()))
 	{
 		bCatchingUp = false;
 		return Distance;
 	}
 
-	// Easing out of a limit that turned off moves it instead.
-	const bool bCanCatchUp = ReleaseDuration <= 0.0f;
+	// At a set speed there is no goal to catch up with; easing out of a limit that turned off moves it instead.
+	const bool bCanCatchUp = !bSetSpeed && ReleaseDuration <= 0.0f;
 	bCatchingUp &= bCanCatchUp;
 
 	float Move = Distance - CurrentDistance;
 
 	// Sitting on a stop when the goal moves off it, it pulls away from rest instead of jumping to the goal's speed.
-	constexpr float OnStopTolerance = 0.01f;
-	const bool bOnStop = (Low.IsSet() && FMath::Abs(CurrentDistance - Low.GetValue()) <= OnStopTolerance) || (High.IsSet() && FMath::Abs(CurrentDistance - High.GetValue()) <= OnStopTolerance);
+	const bool bOnStop = (Low.IsSet() && FMath::Abs(CurrentDistance - Low.GetValue()) <= StopTolerance) || (High.IsSet() && FMath::Abs(CurrentDistance - High.GetValue()) <= StopTolerance);
 	if (bCanCatchUp && !bCatchingUp && bOnStop && Move != 0.0f)
 	{
 		bCatchingUp = true;
@@ -518,7 +520,19 @@ void UKzSplineFollowerComponent::TickComponent(float DeltaTime, ELevelTick TickT
 	}
 	else
 	{
-		const float DistanceDelta = Speed * SafeDeltaTime;
+		// With Brake, how fast it really goes eases toward Speed: up at PullAwayAcceleration, down at BrakeDeceleration.
+		if (bBrake)
+		{
+			if (bTeleported)
+			{
+				CurrentSpeed = Speed;
+			}
+			const float Change = Speed - CurrentSpeed;
+			const float Rate = Change * CurrentSpeed < 0.0f ? BrakeDeceleration : PullAwayAcceleration;
+			CurrentSpeed += FMath::Clamp(Change, -Rate * SafeDeltaTime, Rate * SafeDeltaTime);
+		}
+
+		const float DistanceDelta = (bBrake ? CurrentSpeed : Speed) * SafeDeltaTime;
 		NewDistance = PrevDistance + DistanceDelta;
 
 		if (SplineComponent->IsClosedLoop())
@@ -534,7 +548,7 @@ void UKzSplineFollowerComponent::TickComponent(float DeltaTime, ELevelTick TickT
 				}
 			}
 		}
-		else if (bBackAndForthLoop)
+		else if (bBackAndForthLoop && !bBrake)
 		{
 			if (NewDistance > SplineLength)
 			{
@@ -554,18 +568,40 @@ void UKzSplineFollowerComponent::TickComponent(float DeltaTime, ELevelTick TickT
 		}
 		else
 		{
-			// Detected from the pre-clamp delta: at high speed one tick can jump from well short of the end to past it.
-			bReachedEnd =
-				(DistanceDelta > 0.0f && PrevDistance < SplineLength && NewDistance >= SplineLength) ||
-				(DistanceDelta < 0.0f && PrevDistance > 0.0f && NewDistance <= 0.0f);
-
 			NewDistance = FMath::Clamp(NewDistance, 0.0f, SplineLength);
 		}
 	}
 
-	if (FinishMove(NewDistance, SafeDeltaTime, bStuck))
+	FinishMove(NewDistance, SafeDeltaTime, bStuck);
+
+	if (Mode == EKzSplineFollowMode::Speed)
 	{
-		bReachedEnd = false;
+		// With Brake, it keeps how fast it really went after the limits and braking, across the loop's seam if it crossed it.
+		if (bBrake && !bTeleported && SafeDeltaTime > 0.0f)
+		{
+			float Moved = CurrentDistance - PrevDistance;
+			if (SplineComponent->IsClosedLoop())
+			{
+				Moved = FMath::Fmod(Moved + 1.5f * SplineLength, SplineLength) - 0.5f * SplineLength;
+			}
+			CurrentSpeed = Moved / SafeDeltaTime;
+		}
+
+		// On an open spline, an end turns it back or stops it. Without Brake, Back And Forth Loop already bounced off it.
+		if (!SplineComponent->IsClosedLoop())
+		{
+			const bool bOnEnd = CurrentDistance >= SplineLength - StopTolerance;
+			const bool bOnStart = CurrentDistance <= StopTolerance;
+			if (!bBackAndForthLoop)
+			{
+				bReachedEnd = (bOnEnd && PrevDistance < SplineLength - StopTolerance) || (bOnStart && PrevDistance > StopTolerance);
+			}
+			else if (bBrake && ((bOnEnd && Speed > 0.0f) || (bOnStart && Speed < 0.0f)))
+			{
+				Speed = -Speed;
+				bBounced = true;
+			}
+		}
 	}
 
 	// Broadcast after committing, so handlers reading GetCurrentDistance() see where the follower actually is.
@@ -602,8 +638,8 @@ float UKzSplineFollowerComponent::ApplyLimits(float PrevDistance, float NewDista
 		return NewDistance;
 	}
 
-	// The limit that held it last frame turned off.
-	if (const AKzSplineLimit* Released = LastHitLimit.Get(); Released && !Released->bEnabled)
+	// The limit that held it last frame turned off. At a set speed with Brake, it pulls away instead.
+	if (const AKzSplineLimit* Released = LastHitLimit.Get(); Released && !Released->bEnabled && !(Mode == EKzSplineFollowMode::Speed && bBrake))
 	{
 		ReleaseFrom = PrevDistance;
 		ReleaseElapsed = 0.0f;

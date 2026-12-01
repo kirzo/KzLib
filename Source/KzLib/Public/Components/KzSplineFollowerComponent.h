@@ -93,23 +93,26 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SplineFollower")
 	bool bTeleportPhysics = false;
 
-	/** Eases onto a stop ahead (an end of the spline, or an enabled limit) instead of stopping dead, and pulls away from one from rest. Not in the editor or on teleports. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SplineFollower", meta = (EditCondition = "Mode != EKzSplineFollowMode::Speed", EditConditionHides))
+	/**
+	 * Eases onto a stop ahead (an end of the spline, or an enabled limit) instead of stopping dead, and pulls away from one from rest.
+	 * In Speed mode it also eases into changes of Speed and turns smoothly at the ends with Back And Forth Loop. Not on teleports, nor in the editor except in Speed mode.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SplineFollower")
 	bool bBrake = true;
 
-	/** How hard it slows down: onto a stop, and catching up with the goal. It never goes toward a stop faster than it could still stop on it. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SplineFollower", meta = (ClampMin = "1", ForceUnits = "CentimetersPerSecondSquared", EditCondition = "bBrake && Mode != EKzSplineFollowMode::Speed", EditConditionHides))
+	/** How hard it slows down: onto a stop, catching up with the goal, and in Speed mode toward a lower Speed. It never goes toward a stop faster than it could still stop on it. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SplineFollower", meta = (ClampMin = "1", ForceUnits = "CentimetersPerSecondSquared", EditCondition = "bBrake", EditConditionHides))
 	float BrakeDeceleration = 200.0f;
 
 	/**
-	 * How hard it speeds up leaving a stop and catching up with the goal; it then brakes onto the goal at Brake Deceleration.
+	 * How hard it speeds up: leaving a stop, catching up with the goal (then it brakes onto the goal at Brake Deceleration), and in Speed mode toward a higher Speed.
 	 * With 1000 and 200, it catches a goal moving at 500 cm/s in about 1.7 s, briefly going about 1.4 times as fast.
 	 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SplineFollower", meta = (ClampMin = "1", ForceUnits = "CentimetersPerSecondSquared", EditCondition = "bBrake && Mode != EKzSplineFollowMode::Speed", EditConditionHides))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SplineFollower", meta = (ClampMin = "1", ForceUnits = "CentimetersPerSecondSquared", EditCondition = "bBrake", EditConditionHides))
 	float PullAwayAcceleration = 1000.0f;
 
-	/** When a limit holding the follower turns off, the follower eases to where it should be over this time instead of jumping. 0 = at once. A limit can override it. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SplineFollower", meta = (ClampMin = "0", Units = "Seconds"))
+	/** When a limit holding the follower turns off, the follower eases to where it should be over this time instead of jumping. 0 = at once. A limit can override it. In Speed mode with Brake, it pulls away instead. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SplineFollower", meta = (ClampMin = "0", Units = "Seconds", EditCondition = "Mode != EKzSplineFollowMode::Speed || !bBrake", EditConditionHides))
 	float LimitReleaseTime = 1.0f;
 
 	/** Tick in editor (Useful for previewing paths in the editor). */
@@ -242,6 +245,9 @@ private:
 	bool bCatchingUp = false;
 	float CatchUpSpeed = 0.0f;
 
+	/** Speed mode with Brake: how fast it really goes along the spline, easing toward Speed. */
+	float CurrentSpeed = 0.0f;
+
 	void InitializeReferences();
 
 	/** Clamps a move from PrevDistance to NewDistance with the enabled limits around PrevDistance. OutLow and OutHigh get the stop each way: a limit or an end of the spline. */
@@ -261,8 +267,8 @@ private:
 	/** Distance of the spline point closest to Location, searched near the current distance unless teleported. */
 	float ProjectLocation(const FVector& Location) const;
 
-	/** Applies the limits and the brake, commits the distance and moves the component. Returns whether a limit stopped it. */
-	bool FinishMove(float NewDistance, float DeltaTime, bool bStuck);
+	/** Applies the limits and the brake, commits the distance and moves the component. */
+	void FinishMove(float NewDistance, float DeltaTime, bool bStuck);
 
 	/** Moves the target component to Distance. A zero DeltaTime is a teleport: no induced velocity. */
 	void MoveToDistance(float Distance, float DeltaTime);
