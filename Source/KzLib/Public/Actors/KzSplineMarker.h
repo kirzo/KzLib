@@ -28,6 +28,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spline Marker", meta = (AllowedClasses = "/Script/Engine.SplineComponent"))
 	FKzComponentReference Spline;
 
+	/** How far behind the marker a follower that passed it must go back to cross it back, so moving back and forth over it doesn't cross it again and again. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spline Marker", meta = (ClampMin = "0", Units = "Centimeters"))
+	float BackMargin = 200.0f;
+
 	UFUNCTION(BlueprintPure, Category = "Spline Marker")
 	USplineComponent* GetSpline() const;
 

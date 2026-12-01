@@ -577,11 +577,13 @@ void UKzSplineFollowerComponent::UpdateMarkers()
 
 	Registry->ForEach<AKzSplineMarker>(SplineComponent.Get(), [&](AKzSplineMarker* Marker)
 	{
-		const bool bPassed = Marker->GetDistance() <= CurrentDistance;
+		// A passed marker is only crossed back BackMargin behind it, unless the follower jumped.
+		const bool* bWasPassed = MarkerSides.Find(Marker);
+		const bool bKeepPassed = bWasPassed && *bWasPassed && !bTeleported;
+		const bool bPassed = Marker->GetDistance() - (bKeepPassed ? Marker->BackMargin : 0.0f) <= CurrentDistance;
 		NewSides.Add(TObjectKey<AKzSplineMarker>(Marker), bPassed);
 
 		// A marker first seen already behind (start, streaming, placed in the editor) was jumped over, not crossed.
-		const bool* bWasPassed = MarkerSides.Find(Marker);
 		if (bWasPassed ? *bWasPassed != bPassed : bPassed)
 		{
 			Crossings.Add({ Marker, bPassed, bTeleported || !bWasPassed });
