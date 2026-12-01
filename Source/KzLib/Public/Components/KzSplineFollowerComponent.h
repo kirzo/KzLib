@@ -93,6 +93,21 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SplineFollower")
 	bool bTeleportPhysics = false;
 
+	/** Eases onto a stop ahead (an end of the spline, or an enabled limit) instead of stopping dead, and pulls away from one from rest. Not in the editor or on teleports. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SplineFollower", meta = (EditCondition = "Mode != EKzSplineFollowMode::Speed", EditConditionHides))
+	bool bBrake = true;
+
+	/** How hard it slows down: onto a stop, and catching up with the goal. It never goes toward a stop faster than it could still stop on it. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SplineFollower", meta = (ClampMin = "1", ForceUnits = "CentimetersPerSecondSquared", EditCondition = "bBrake && Mode != EKzSplineFollowMode::Speed", EditConditionHides))
+	float BrakeDeceleration = 200.0f;
+
+	/**
+	 * How hard it speeds up leaving a stop and catching up with the goal; it then brakes onto the goal at Brake Deceleration.
+	 * With 1000 and 200, it catches a goal moving at 500 cm/s in about 1.7 s, briefly going about 1.4 times as fast.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SplineFollower", meta = (ClampMin = "1", ForceUnits = "CentimetersPerSecondSquared", EditCondition = "bBrake && Mode != EKzSplineFollowMode::Speed", EditConditionHides))
+	float PullAwayAcceleration = 1000.0f;
+
 	/** When a limit holding the follower turns off, the follower eases to where it should be over this time instead of jumping. 0 = at once. A limit can override it. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SplineFollower", meta = (ClampMin = "0", Units = "Seconds"))
 	float LimitReleaseTime = 1.0f;
@@ -220,10 +235,20 @@ private:
 	float ReleaseDuration = 0.0f;
 	float ReleaseElapsed = 0.0f;
 
+	/** Where the limits let the follower go last frame, to know how fast that moves. */
+	float LastGoal = 0.0f;
+
+	/** Held back by the brake or pulling away from a stop, it trails the goal until it catches up: its speed along the spline meanwhile. */
+	bool bCatchingUp = false;
+	float CatchUpSpeed = 0.0f;
+
 	void InitializeReferences();
 
-	/** Clamps a move from PrevDistance to NewDistance with the enabled limits around PrevDistance. */
-	float ApplyLimits(float PrevDistance, float NewDistance);
+	/** Clamps a move from PrevDistance to NewDistance with the enabled limits around PrevDistance. OutLow and OutHigh get the stop each way: a limit or an end of the spline. */
+	float ApplyLimits(float PrevDistance, float NewDistance, TOptional<float>& OutLow, TOptional<float>& OutHigh);
+
+	/** Holds back a move to Distance so the follower can still brake to rest on the stop ahead, and speeds up from rest leaving a stop it sat on. */
+	float ApplyBrake(float Distance, float DeltaTime, const TOptional<float>& Low, const TOptional<float>& High);
 
 	/** Notifies the markers whose side changed since last frame, in the order the follower meets them. */
 	void UpdateMarkers();
@@ -236,7 +261,7 @@ private:
 	/** Distance of the spline point closest to Location, searched near the current distance unless teleported. */
 	float ProjectLocation(const FVector& Location) const;
 
-	/** Applies the limits, commits the distance and moves the component. Returns whether a limit stopped it. */
+	/** Applies the limits and the brake, commits the distance and moves the component. Returns whether a limit stopped it. */
 	bool FinishMove(float NewDistance, float DeltaTime, bool bStuck);
 
 	/** Moves the target component to Distance. A zero DeltaTime is a teleport: no induced velocity. */
