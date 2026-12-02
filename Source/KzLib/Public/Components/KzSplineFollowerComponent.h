@@ -100,7 +100,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SplineFollower")
 	bool bBrake = true;
 
-	/** How hard it slows down: onto a stop, catching up with the goal, and in Speed mode toward a lower Speed. It never goes toward a stop faster than it could still stop on it. */
+	/**
+	 * How hard it slows down: onto a stop, onto the goal when catching up with it, and in Speed mode toward a lower Speed.
+	 * It never goes toward a stop faster than it could still stop on it, nor past the goal: if the goal stops or turns back, it brakes as hard as it takes.
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SplineFollower", meta = (ClampMin = "1", ForceUnits = "CentimetersPerSecondSquared", EditCondition = "bBrake", EditConditionHides))
 	float BrakeDeceleration = 200.0f;
 

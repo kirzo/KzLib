@@ -316,13 +316,16 @@ float UKzSplineFollowerComponent::ApplyBrake(float Distance, float DeltaTime, co
 		const float Behind = Move - GoalSpeed * DeltaTime;
 		const float TargetSpeed = GoalSpeed + FMath::Sign(Behind) * FMath::Sqrt(2.0f * BrakeDeceleration * FMath::Abs(Behind));
 		const float Change = TargetSpeed - CatchUpSpeed;
-		const float Rate = Change * CatchUpSpeed < 0.0f ? BrakeDeceleration : PullAwayAcceleration;
+
+		// Closing in faster than BrakeDeceleration can take, as when the goal stops or turns back, it brakes as hard as it takes to land on it.
+		const float Closing = (CatchUpSpeed - GoalSpeed) * FMath::Sign(Behind);
+		const float Needed = Closing > 0.0f ? FMath::Square(Closing) / (2.0f * FMath::Abs(Behind)) : 0.0f;
+		const float Rate = FMath::Max(Change * CatchUpSpeed < 0.0f ? BrakeDeceleration : PullAwayAcceleration, Needed);
 		CatchUpSpeed += FMath::Clamp(Change, -Rate * DeltaTime, Rate * DeltaTime);
 
-		// Caught up when it reaches the goal at about its speed: from here it follows the goal. Reaching it much faster or slower,
-		// as when the goal turns back into it, it goes on past and comes back rather than jump to the goal's speed.
+		// Caught up when it reaches the goal: from here it follows the goal, never going past it.
 		const float CatchUpMove = CatchUpSpeed * DeltaTime;
-		if (CatchUpMove * Move >= Move * Move && FMath::Abs(CatchUpSpeed - GoalSpeed) <= 2.0f * BrakeDeceleration * DeltaTime)
+		if (CatchUpMove * Move >= Move * Move)
 		{
 			bCatchingUp = false;
 		}
