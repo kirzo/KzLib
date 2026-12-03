@@ -52,6 +52,8 @@ FKzLibEditorStyle::FKzLibEditorStyle()
 	SetThumbnail("KzActorGroup", TEXT("ActorGroupColor"));
 	SetIcon("KzInvisibleWall", TEXT("InvisibleWall"));
 	SetThumbnail("KzInvisibleWall", TEXT("InvisibleWallColor"));
+	SetIcon("KzFactPreset", TEXT("Facts"));
+	SetThumbnail("KzFactPreset", TEXT("FactsColor"));
 
 	Set("Kz.CardBorder", new FSlateRoundedBoxBrush(
 		FStyleColors::Header, CoreStyleConstants::InputFocusRadius,

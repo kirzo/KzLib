@@ -37,6 +37,8 @@
 #include "Actors/KzActorGroup.h"
 #include "ComponentVisualizers/KzActorGroupVisualizer.h"
 
+#include "Facts/KzFactTypes.h"
+
 #define LOCTEXT_NAMESPACE "FKzLibEditorModule"
 
 void FKzLibEditorModule::OnStartupModule()
@@ -82,6 +84,8 @@ void FKzLibEditorModule::OnStartupModule()
 		TArray<FText>{},
 		DatabaseTabs,
 		DatabaseCustomTabs);
+
+	RegisterAssetTypeAction<UKzFactPreset>(KzAssetCategoryBit, INVTEXT("Fact Preset"), FColor::FromHex("#4FA3A5"), { INVTEXT("Facts") });
 
 	// The same tester for any object and user, such as an item against a character Blueprint
 	FGlobalTabmanager::Get()->RegisterNomadTabSpawner(SKzDatabaseQueryTester::TabId, FOnSpawnTab::CreateLambda([](const FSpawnTabArgs&)
