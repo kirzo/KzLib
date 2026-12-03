@@ -64,6 +64,12 @@ public:
 	UFUNCTION(CallInEditor, Category = "Stand-In")
 	void SnapToGround();
 
+	/**
+	 * Where feet at Feet settle: of the walkable surfaces between Above and Below them that block Channel, the one nearest their height.
+	 * Pawns and Ignored don't count. False with none.
+	 */
+	static bool FindGround(const UWorld* World, const FVector& Feet, float FeetRadius, float Above, float Below, ECollisionChannel Channel, const AActor* Ignored, FVector& OutLocation);
+
 	/** What its preview shows: whoever has the view to preview sets it every frame. */
 	void SetPreviewView(const FMinimalViewInfo& View);
 
@@ -98,7 +104,4 @@ private:
 
 	/** The mesh or the cylinder, at the stand-in's size and in red. */
 	void UpdateLook();
-
-	/** Where its feet go on the ground within reach, nearest its current height. */
-	bool FindGround(FVector& OutLocation) const;
 };

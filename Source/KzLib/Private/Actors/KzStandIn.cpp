@@ -163,37 +163,35 @@ void AKzStandIn::PostEditMove(bool bFinished)
 void AKzStandIn::SnapToGround()
 {
 	FVector Ground;
-	if (FindGround(Ground))
+	if (FindGround(GetWorld(), GetActorLocation(), Radius, SnapAbove, SnapBelow, SnapChannel, this, Ground))
 	{
 		SetActorLocation(Ground);
 	}
 }
 
-bool AKzStandIn::FindGround(FVector& OutLocation) const
+bool AKzStandIn::FindGround(const UWorld* World, const FVector& Feet, float FeetRadius, float Above, float Below, ECollisionChannel Channel, const AActor* Ignored, FVector& OutLocation)
 {
-	const UWorld* World = GetWorld();
 	if (!World) return false;
 
-	// A sphere as wide as the stand-in, down from Snap Above over its feet to Snap Below them. Each surface met is set aside and the sweep
-	// goes on below it, so a bridge overhead or a ceiling doesn't hide the ground; the walkable one nearest the feet wins.
-	const FVector Feet = GetActorLocation();
-	const FCollisionShape Sphere = FCollisionShape::MakeSphere(Radius);
-	const FVector Start = Feet + FVector(0.0, 0.0, SnapAbove + Radius);
-	const FVector End = Feet - FVector(0.0, 0.0, SnapBelow - Radius);
+	// A sphere as wide as the feet, down from Above over them to Below them. Each surface met is set aside and the sweep goes on
+	// below it, so a bridge overhead or a ceiling doesn't hide the ground; the walkable one nearest the feet wins.
+	const FCollisionShape Sphere = FCollisionShape::MakeSphere(FeetRadius);
+	const FVector Start = Feet + FVector(0.0, 0.0, Above + FeetRadius);
+	const FVector End = Feet - FVector(0.0, 0.0, Below - FeetRadius);
 
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(KzStandIn), false, this);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(KzStandIn), false, Ignored);
 	bool bFound = false;
 	double BestGap = TNumericLimits<double>::Max();
 
 	for (int32 Surface = 0; Surface < MaxSurfaces; ++Surface)
 	{
 		FHitResult Hit;
-		if (!World->SweepSingleByChannel(Hit, Start, End, FQuat::Identity, SnapChannel, Sphere, Params)) break;
+		if (!World->SweepSingleByChannel(Hit, Start, End, FQuat::Identity, Channel, Sphere, Params)) break;
 
 		const bool bGround = !Hit.bStartPenetrating && Hit.ImpactNormal.Z >= WalkableNormalZ && !Cast<APawn>(Hit.GetActor());
 		if (bGround)
 		{
-			const FVector Standing(Feet.X, Feet.Y, Hit.Location.Z - Radius);
+			const FVector Standing(Feet.X, Feet.Y, Hit.Location.Z - FeetRadius);
 			const double Gap = FMath::Abs(Standing.Z - Feet.Z);
 			if (Gap < BestGap)
 			{
