@@ -164,6 +164,28 @@ void UKzSerializationLibrary::ResetSaveGameProperties(UObject* Object)
 	}
 }
 
+FKzSerializedData UKzSerializationLibrary::SerializeStruct(const UScriptStruct* Struct, const void* Value)
+{
+	FKzSerializedData SerializedData;
+	if (Struct && Value)
+	{
+		FMemoryWriter MemoryWriter(SerializedData.Data, true);
+		FKzSaveGameArchive Ar(MemoryWriter);
+		const_cast<UScriptStruct*>(Struct)->SerializeItem(Ar, const_cast<void*>(Value), nullptr);
+	}
+	return SerializedData;
+}
+
+void UKzSerializationLibrary::DeserializeStruct(const UScriptStruct* Struct, void* Value, const FKzSerializedData& SerializedData)
+{
+	if (Struct && Value && SerializedData.Data.Num() > 0)
+	{
+		FMemoryReader MemoryReader(SerializedData.Data, true);
+		FKzSaveGameArchive Ar(MemoryReader);
+		const_cast<UScriptStruct*>(Struct)->SerializeItem(Ar, Value, nullptr);
+	}
+}
+
 AActor* UKzSerializationLibrary::SpawnActorWithData(const UObject* WorldContextObject, TSubclassOf<AActor> ActorClass, const FTransform& SpawnTransform, UPARAM(ref) FKzSerializedData& SerializedData)
 {
 	if (!WorldContextObject || !ActorClass)

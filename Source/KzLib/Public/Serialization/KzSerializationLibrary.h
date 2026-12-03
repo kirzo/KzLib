@@ -65,6 +65,16 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "KzLib|Serialization")
 	static void ResetSaveGameProperties(UObject* Object);
 
+	/** The SaveGame properties of a struct, as SerializeObject writes those of an object. */
+	static FKzSerializedData SerializeStruct(const UScriptStruct* Struct, const void* Value);
+	static void DeserializeStruct(const UScriptStruct* Struct, void* Value, const FKzSerializedData& SerializedData);
+
+	template <typename T>
+	static FKzSerializedData SerializeStruct(const T& Value) { return SerializeStruct(T::StaticStruct(), &Value); }
+
+	template <typename T>
+	static void DeserializeStruct(T& Value, const FKzSerializedData& SerializedData) { DeserializeStruct(T::StaticStruct(), &Value, SerializedData); }
+
 	/**
 	 * Spawns an actor of the specified class in a deferred manner, applies the serialized data,
 	 * and then finishes the spawning process so BeginPlay runs with the restored state.
