@@ -39,6 +39,8 @@
 
 #include "Facts/KzFactTypes.h"
 
+#include "MetaData/KzMetaDataCustomizations.h"
+
 #define LOCTEXT_NAMESPACE "FKzLibEditorModule"
 
 void FKzLibEditorModule::OnStartupModule()
@@ -100,10 +102,14 @@ void FKzLibEditorModule::OnStartupModule()
 		.SetTooltipText(LOCTEXT("QueryTestTabTooltip", "Try a database query about an object made by a user, and see which row wins and why the others lose."))
 		.SetGroup(WorkspaceMenu::GetMenuStructure().GetToolsCategory())
 		.SetIcon(FSlateIcon(FKzLibEditorStyle::Get().GetStyleSetName(), "ClassIcon.KzDatabaseAsset"));
+
+	KzMetaData::Register();
 }
 
 void FKzLibEditorModule::OnShutdownModule()
 {
+	KzMetaData::Unregister();
+
 	if (FSlateApplication::IsInitialized())
 	{
 		FGlobalTabmanager::Get()->UnregisterNomadTabSpawner(SKzDatabaseQueryTester::TabId);

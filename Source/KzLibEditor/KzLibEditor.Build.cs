@@ -35,7 +35,10 @@ public class KzLibEditor : ModuleRules
 				"GameplayTags",
 				"GameplayTagsEditor",
 				"WorkspaceMenuStructure",
-				"KzLibUncooked"
+				"KzLibUncooked",
+				"Kismet",
+				"DeveloperSettings",
+				"UMG"
 			});
 	}
 }
