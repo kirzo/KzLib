@@ -233,6 +233,43 @@ FKzMetaDataTarget FKzMetaDataTarget::ForStructMember(UUserDefinedStruct* Struct,
 	return Target;
 }
 
+FKzMetaDataTarget FKzMetaDataTarget::ForOverride(UBlueprint* Blueprint, const FGuid& VarGuid, const FProperty* Property)
+{
+	const TWeakObjectPtr<UBlueprint> WeakBlueprint = Blueprint;
+	const TMap<FName, FString>* Declared = Property->GetMetaDataMap();
+
+	FKzMetaDataTarget Target;
+	Target.GetValues = [WeakBlueprint, VarGuid, Declared = Declared ? *Declared : TMap<FName, FString>()]
+	{
+		TMap<FName, FString> Values = Declared;
+		if (const UBlueprint* BlueprintObj = WeakBlueprint.Get())
+		{
+			Values.Append(UKzBlueprintMetaData::Resolve(BlueprintObj->GeneratedClass, VarGuid).MetaData);
+		}
+		return Values;
+	};
+	Target.SetValue = [WeakBlueprint, VarGuid](FName Key, const FString* Value)
+	{
+		UBlueprint* BlueprintObj = WeakBlueprint.Get();
+		if (!BlueprintObj)
+		{
+			return;
+		}
+
+		if (UKzBlueprintMetaData* MetaData = Value ? UKzBlueprintMetaData::FindOrAdd(BlueprintObj) : UKzBlueprintMetaData::Find(BlueprintObj))
+		{
+			MetaData->SetOverrideValue(VarGuid, Key, Value);
+		}
+	};
+	Target.IsOwnValue = [WeakBlueprint, VarGuid](FName Key)
+	{
+		const UKzBlueprintMetaData* MetaData = UKzBlueprintMetaData::Find(WeakBlueprint.Get());
+		const FKzVariableOverride* Override = MetaData ? MetaData->FindOverride(VarGuid) : nullptr;
+		return Override && Override->MetaData.Contains(Key);
+	};
+	return Target;
+}
+
 FKzMetaDataTarget FKzMetaDataTarget::ForValues(const TMap<FName, FString>* Values)
 {
 	FKzMetaDataTarget Target;

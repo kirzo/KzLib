@@ -10,7 +10,9 @@
 #include "Engine/UserDefinedStruct.h"
 #include "Framework/Docking/TabManager.h"
 #include "Framework/MultiBox/MultiBoxBuilder.h"
+#include "GameplayTagsManager.h"
 #include "IDetailGroup.h"
+#include "IDetailPropertyRow.h"
 #include "IDetailsView.h"
 #include "IPropertyUtilities.h"
 #include "K2Node_CallFunction.h"
@@ -24,7 +26,9 @@
 #include "MetaData/KzBlueprintMetaData.h"
 #include "MetaData/KzMetaDataRows.h"
 #include "MetaData/KzMetaDataTarget.h"
+#include "PropertyCustomizationHelpers.h"
 #include "PropertyEditorModule.h"
+#include "PropertyHandle.h"
 #include "ScopedTransaction.h"
 #include "Subsystems/AssetEditorSubsystem.h"
 #include "UObject/PropertyWrapper.h"
@@ -122,6 +126,32 @@ namespace
 		return DetailLayout.EditCategory(TEXT("Metadata"), LOCTEXT("Metadata", "Metadata"));
 	}
 
+	/**
+	 * The engine's Default Value row follows the variable's EditCondition on the class defaults, where a condition meant for instances may never be met.
+	 * Its widgets ask the property node, which reads the condition from the FProperty once, when it is created: the engine's row is hidden
+	 * and made again with the condition taken off the FProperty just while its node is created.
+	 */
+	void AddDefaultValueWithoutCondition(IDetailLayoutBuilder& DetailLayout, const UBlueprint* Blueprint, const FProperty* Property)
+	{
+		static const FName EditConditionKey(TEXT("EditCondition"));
+		UClass* Class = Blueprint->GeneratedClass;
+		FProperty* ClassProperty = Class ? FindFProperty<FProperty>(Class, Property->GetFName()) : nullptr;
+		const FString* Condition = ClassProperty ? ClassProperty->FindMetaData(EditConditionKey) : nullptr;
+		if (!Condition)
+		{
+			return;
+		}
+
+		DetailLayout.EditCategory(TEXT("DefaultValueCategory")).SetCategoryVisibility(false);
+		SortAfter(DetailLayout, TEXT("DefaultValueCategory"), TEXT("KzDefaultValue"));
+		IDetailCategoryBuilder& Category = DetailLayout.EditCategory(TEXT("KzDefaultValue"), LOCTEXT("DefaultValue", "Default Value"));
+
+		const FString Saved = *Condition;
+		ClassProperty->RemoveMetaData(EditConditionKey);
+		Category.AddExternalObjectProperty({ Class->GetDefaultObject() }, ClassProperty->GetFName());
+		ClassProperty->SetMetaData(EditConditionKey, *Saved);
+	}
+
 	// Property Visibility
 
 	constexpr EPropertyFlags VisibilityFlags = CPF_EditConst | CPF_DisableEditOnInstance | CPF_DisableEditOnTemplate;
@@ -185,18 +215,83 @@ namespace
 		FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(Blueprint);
 	}
 
-	/** A dropdown with the seven states, and a checkbox per flag. */
-	void AddPropertyVisibility(IDetailCategoryBuilder& Category, UBlueprint* Blueprint, FName VarName)
+	/** How the Property Visibility rows read and write. */
+	struct FVisibilityAccess
+	{
+		TFunction<EPropertyFlags()> Get;
+		TFunction<void(EPropertyFlags)> Set;
+
+		/** On overrides: what the declaration restricts, which can't be lifted, and dropping this Blueprint's own visibility. */
+		EPropertyFlags Fixed = CPF_None;
+		TFunction<bool()> IsOverridden;
+		TFunction<void()> Clear;
+	};
+
+	FVisibilityAccess MakeVisibilityAccess(UBlueprint* Blueprint, FName VarName)
 	{
 		const TWeakObjectPtr<UBlueprint> WeakBlueprint = Blueprint;
-		auto Get = [WeakBlueprint, VarName]
+
+		FVisibilityAccess Access;
+		Access.Get = [WeakBlueprint, VarName]
 		{
 			return GetVisibility(WeakBlueprint.Get(), VarName);
 		};
-		auto Set = [WeakBlueprint, VarName](EPropertyFlags Flags)
+		Access.Set = [WeakBlueprint, VarName](EPropertyFlags Flags)
 		{
 			SetVisibility(WeakBlueprint.Get(), VarName, Flags);
 		};
+		return Access;
+	}
+
+	FVisibilityAccess MakeOverrideVisibilityAccess(UBlueprint* Blueprint, const FGuid& VarGuid, const FProperty* Property)
+	{
+		const TWeakObjectPtr<UBlueprint> WeakBlueprint = Blueprint;
+		auto Write = [WeakBlueprint, VarGuid](TOptional<EPropertyFlags> Flags)
+		{
+			UBlueprint* BlueprintObj = WeakBlueprint.Get();
+			if (!BlueprintObj)
+			{
+				return;
+			}
+
+			const FScopedTransaction Transaction(LOCTEXT("SetPropertyVisibility", "Set Property Visibility"));
+			if (UKzBlueprintMetaData* MetaData = Flags.IsSet() ? UKzBlueprintMetaData::FindOrAdd(BlueprintObj) : UKzBlueprintMetaData::Find(BlueprintObj))
+			{
+				MetaData->SetOverrideVisibility(VarGuid, Flags);
+			}
+		};
+
+		FVisibilityAccess Access;
+		Access.Fixed = Property->GetPropertyFlags() & VisibilityFlags;
+		Access.Get = [WeakBlueprint, VarGuid, Fixed = Access.Fixed]
+		{
+			const UBlueprint* BlueprintObj = WeakBlueprint.Get();
+			const FKzVariableOverride Override = BlueprintObj ? UKzBlueprintMetaData::Resolve(BlueprintObj->GeneratedClass, VarGuid) : FKzVariableOverride();
+			return Fixed | (Override.bVisibility ? EPropertyFlags(Override.VisibilityFlags) : CPF_None);
+		};
+		Access.Set = [Write, Fixed = Access.Fixed](EPropertyFlags Flags)
+		{
+			Write(Flags | Fixed);
+		};
+		Access.IsOverridden = [WeakBlueprint, VarGuid]
+		{
+			const UKzBlueprintMetaData* MetaData = UKzBlueprintMetaData::Find(WeakBlueprint.Get());
+			const FKzVariableOverride* Override = MetaData ? MetaData->FindOverride(VarGuid) : nullptr;
+			return Override && Override->bVisibility;
+		};
+		Access.Clear = [Write]
+		{
+			Write({});
+		};
+		return Access;
+	}
+
+	/** A dropdown with the seven states, and a checkbox per flag. */
+	void AddPropertyVisibility(IDetailCategoryBuilder& Category, const FVisibilityAccess& Access)
+	{
+		const TFunction<EPropertyFlags()> Get = Access.Get;
+		const TFunction<void(EPropertyFlags)> Set = Access.Set;
+		const EPropertyFlags Fixed = Access.Fixed;
 
 		const FText Label = LOCTEXT("PropertyVisibility", "Property Visibility");
 		IDetailGroup& Group = Category.AddGroup(TEXT("PropertyVisibility"), Label);
@@ -210,30 +305,60 @@ namespace
 		]
 		.ValueContent()
 		[
-			SNew(SComboButton)
-			.ButtonContent()
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot()
+			.AutoWidth()
 			[
-				SNew(STextBlock)
-				.Text_Lambda([Get] { return FindVisibilityOption(Get()).Name; })
-				.ToolTipText_Lambda([Get] { return FindVisibilityOption(Get()).ToolTip; })
-				.Font(IDetailLayoutBuilder::GetDetailFont())
-			]
-			.OnGetMenuContent_Lambda([Set]
-			{
-				FMenuBuilder Menu(true, nullptr);
-				for (const FVisibilityOption& Option : GetVisibilityOptions())
+				SNew(SComboButton)
+				.ButtonContent()
+				[
+					SNew(STextBlock)
+					.Text_Lambda([Get] { return FindVisibilityOption(Get()).Name; })
+					.ToolTipText_Lambda([Get] { return FindVisibilityOption(Get()).ToolTip; })
+					.Font(IDetailLayoutBuilder::GetDetailFont())
+				]
+				.OnGetMenuContent_Lambda([Set, Fixed]
 				{
-					const EPropertyFlags Flags = Option.Flags;
-					Menu.AddMenuEntry(Option.Name, Option.ToolTip, FSlateIcon(), FUIAction(FExecuteAction::CreateLambda([Set, Flags] { Set(Flags); })));
-				}
-				return Menu.MakeWidget();
-			})
+					FMenuBuilder Menu(true, nullptr);
+					for (const FVisibilityOption& Option : GetVisibilityOptions())
+					{
+						// An override only adds restrictions; hiding everywhere always is one
+						const EPropertyFlags Flags = Option.Flags;
+						if (EnumHasAllFlags(Flags, Fixed) || Flags == HiddenFlags)
+						{
+							Menu.AddMenuEntry(Option.Name, Option.ToolTip, FSlateIcon(), FUIAction(FExecuteAction::CreateLambda([Set, Flags] { Set(Flags); })));
+						}
+					}
+					return Menu.MakeWidget();
+				})
+			]
+			+ SHorizontalBox::Slot()
+			.AutoWidth()
+			.VAlign(VAlign_Center)
+			.Padding(2.f, 0.f)
+			[
+				SNew(SBox)
+				.Visibility_Lambda([IsOverridden = Access.IsOverridden]
+				{
+					return IsOverridden && IsOverridden() ? EVisibility::Visible : EVisibility::Collapsed;
+				})
+				[
+					PropertyCustomizationHelpers::MakeClearButton(FSimpleDelegate::CreateLambda([Clear = Access.Clear]
+					{
+						if (Clear)
+						{
+							Clear();
+						}
+					}), LOCTEXT("InheritVisibility", "Inherit the visibility"))
+				]
+			]
 		];
 
-		auto AddFlagRow = [&Group, Get, Set](const FText& Name, const FText& ToolTip, EPropertyFlags Flag)
+		auto AddFlagRow = [&Group, Get, Set, Fixed](const FText& Name, const FText& ToolTip, EPropertyFlags Flag)
 		{
 			Group.AddWidgetRow()
 			.FilterString(Name)
+			.IsEnabled(!EnumHasAnyFlags(Fixed, Flag))
 			.NameContent()
 			[
 				SNew(STextBlock)
@@ -369,9 +494,161 @@ namespace
 		MembersTab->ActivateInParent(ETabActivationCause::SetDirectly);
 	}
 
+	// Overrides of inherited variables, on every details panel
+
+	const FName DisplayNameKey(TEXT("DisplayName"));
+	const FName ToolTipKey(TEXT("ToolTip"));
+	const FName CategoryKey(TEXT("Category"));
+
+	void ApplyOverrides(IDetailLayoutBuilder& DetailLayout)
+	{
+		UClass* Class = DetailLayout.GetBaseClass();
+		UBlueprint* Blueprint = nullptr;
+		TSet<FGuid> Guids;
+		for (const UClass* It = Class; It; It = It->GetSuperClass())
+		{
+			UBlueprint* ItBlueprint = UBlueprint::GetBlueprintFromClass(It);
+			Blueprint = Blueprint ? Blueprint : ItBlueprint;
+			if (const UKzBlueprintMetaData* MetaData = UKzBlueprintMetaData::Find(ItBlueprint))
+			{
+				for (const TPair<FGuid, FKzVariableOverride>& Pair : MetaData->GetOverrides())
+				{
+					Guids.Add(Pair.Key);
+				}
+			}
+		}
+
+		if (Guids.IsEmpty())
+		{
+			return;
+		}
+
+		TArray<TWeakObjectPtr<UObject>> Objects;
+		DetailLayout.GetObjectsBeingCustomized(Objects);
+		const bool bDefaults = Objects.ContainsByPredicate([](const TWeakObjectPtr<UObject>& Object)
+		{
+			return Object.IsValid() && Object->IsTemplate();
+		});
+
+		for (const FGuid& Guid : Guids)
+		{
+			const FName Name = FBlueprintEditorUtils::FindMemberVariableNameByGuid(Blueprint, Guid);
+			const FProperty* Property = Name.IsNone() ? nullptr : FindFProperty<FProperty>(Class, Name);
+			const TSharedPtr<IPropertyHandle> Handle = Property ? DetailLayout.GetProperty(Name, Property->GetOwnerClass()).ToSharedPtr() : nullptr;
+			if (!Handle || !Handle->IsValidHandle())
+			{
+				continue;
+			}
+
+			const FKzVariableOverride Override = UKzBlueprintMetaData::Resolve(Class, Guid);
+			const EPropertyFlags Flags = Override.bVisibility ? EPropertyFlags(Override.VisibilityFlags) : CPF_None;
+			if (EnumHasAnyFlags(Flags, bDefaults ? CPF_DisableEditOnTemplate : CPF_DisableEditOnInstance))
+			{
+				DetailLayout.HideProperty(Handle);
+				continue;
+			}
+
+			// Read before the widgets are built, and ahead of the FProperty's
+			for (const TPair<FName, FString>& Pair : Override.MetaData)
+			{
+				if (Pair.Key != DisplayNameKey && Pair.Key != ToolTipKey && Pair.Key != CategoryKey)
+				{
+					Handle->SetInstanceMetaData(Pair.Key, Pair.Value);
+				}
+			}
+
+			const FString* DisplayName = Override.MetaData.Find(DisplayNameKey);
+			const FString* ToolTip = Override.MetaData.Find(ToolTipKey);
+			const FString* Category = Override.MetaData.Find(CategoryKey);
+			const bool bReadOnly = EnumHasAnyFlags(Flags, CPF_EditConst);
+			if (!DisplayName && !ToolTip && !Category && !bReadOnly)
+			{
+				continue;
+			}
+
+			IDetailPropertyRow* Row = Category ? &DetailLayout.EditCategory(FName(**Category)).AddProperty(Handle) : DetailLayout.EditDefaultProperty(Handle);
+			if (!Row)
+			{
+				continue;
+			}
+
+			if (DisplayName)
+			{
+				Row->DisplayName(FText::FromString(*DisplayName));
+			}
+			if (ToolTip)
+			{
+				Row->ToolTip(FText::FromString(*ToolTip));
+			}
+			if (bReadOnly)
+			{
+				Row->IsEnabled(false);
+			}
+		}
+	}
+
+	/** Registered over the engine's own layout for UObject, which it still runs: the engine applies the layouts of base classes to every class. */
+	class FKzOverridesCustomization : public IDetailCustomization
+	{
+	public:
+		explicit FKzOverridesCustomization(TSharedPtr<IDetailCustomization> InEngineCustomization)
+			: EngineCustomization(MoveTemp(InEngineCustomization))
+		{
+		}
+
+		virtual void CustomizeDetails(const TSharedPtr<IDetailLayoutBuilder>& DetailBuilder) override
+		{
+			if (EngineCustomization)
+			{
+				EngineCustomization->CustomizeDetails(DetailBuilder);
+			}
+			ApplyOverrides(*DetailBuilder);
+		}
+
+		virtual void CustomizeDetails(IDetailLayoutBuilder& DetailBuilder) override
+		{
+			if (EngineCustomization)
+			{
+				EngineCustomization->CustomizeDetails(DetailBuilder);
+			}
+			ApplyOverrides(DetailBuilder);
+		}
+
+		virtual void PendingDelete() override
+		{
+			if (EngineCustomization)
+			{
+				EngineCustomization->PendingDelete();
+			}
+		}
+
+	private:
+		TSharedPtr<IDetailCustomization> EngineCustomization;
+	};
+
+	FOnGetDetailCustomizationInstance EngineObjectLayout;
+
+	/** Tag pickers read Categories from the FProperty; this hands them an override, set on the row or on the container the tag is in. */
+	void GetOverrideCategories(TSharedPtr<IPropertyHandle> Handle, FString& OutCategories)
+	{
+		for (; Handle && OutCategories.IsEmpty(); Handle = Handle->GetParentHandle())
+		{
+			if (const FString* Categories = Handle->GetInstanceMetaData(TEXT("Categories")))
+			{
+				OutCategories = *Categories;
+			}
+		}
+	}
+
+	TSharedRef<IDetailCustomization> MakeOverridesCustomization()
+	{
+		return MakeShared<FKzOverridesCustomization>(EngineObjectLayout.IsBound() ? EngineObjectLayout.Execute().ToSharedPtr() : nullptr);
+	}
+
 	FDelegateHandle VariableHandle;
 	TArray<TPair<TSubclassOf<UK2Node_EditablePinBase>, FDelegateHandle>> FunctionHandles;
 	FDelegateHandle AssetOpenedHandle;
+	FDelegateHandle CategoriesHandle;
 }
 
 TSharedPtr<IDetailCustomization> FKzVariableMetaDataCustomization::MakeInstance(TSharedPtr<IBlueprintEditor> BlueprintEditor)
@@ -404,17 +681,33 @@ void FKzVariableMetaDataCustomization::CustomizeDetails(IDetailLayoutBuilder& De
 		return;
 	}
 
-	// Inherited variables, components and timelines are edited where they are declared
 	const FName VarName = Property->GetFName();
 	UEdGraph* ScopeGraph = Scope ? FBlueprintEditorUtils::FindScopeGraph(BlueprintObj, Scope) : nullptr;
 	const bool bDeclaredHere = Scope
 		? ScopeGraph && FBlueprintEditorUtils::FindLocalVariable(BlueprintObj, ScopeGraph, VarName) != nullptr
 		: FBlueprintEditorUtils::FindNewVariableIndex(BlueprintObj, VarName) != INDEX_NONE;
 
+	// A variable of a parent Blueprint is overridden here, for this Blueprint and its children. Components, timelines and C++ properties stay read only
+	const FGuid InheritedGuid = !Scope && !bDeclaredHere && Settings->bChildOverrides
+		? FBlueprintEditorUtils::FindMemberVariableGuidByName(UBlueprint::GetBlueprintFromClass(BlueprintObj->ParentClass), VarName)
+		: FGuid();
+
 	IDetailCategoryBuilder& Category = EditMetaDataCategory(DetailLayout, TEXT("Variable"));
-	if (!Scope && bDeclaredHere && Settings->bPropertyVisibility)
+	if (!Scope && Settings->bPropertyVisibility && (bDeclaredHere || InheritedGuid.IsValid()))
 	{
-		AddPropertyVisibility(Category, BlueprintObj, VarName);
+		AddPropertyVisibility(Category, bDeclaredHere ? MakeVisibilityAccess(BlueprintObj, VarName) : MakeOverrideVisibilityAccess(BlueprintObj, InheritedGuid, Property));
+	}
+
+	if (!Scope)
+	{
+		AddDefaultValueWithoutCondition(DetailLayout, BlueprintObj, Property);
+	}
+
+	if (InheritedGuid.IsValid())
+	{
+		const FKzMetaDataTarget Target = FKzMetaDataTarget::ForOverride(BlueprintObj, InheritedGuid, Property);
+		FKzMetaDataRows::Build(MakeShared<FKzMetaDataTarget>(Target), EKzMetaDataUsage::ChildOverrides, Property, BlueprintObj, Category, MakeRefresh(DetailLayout));
+		return;
 	}
 
 	const FKzMetaDataTarget Target = bDeclaredHere ? FKzMetaDataTarget::ForVariable(BlueprintObj, VarName, ScopeGraph) : FKzMetaDataTarget::ForValues(Property->GetMetaDataMap());
@@ -508,6 +801,16 @@ void KzMetaData::Register()
 	{
 		AssetOpenedHandle = GEditor->GetEditorSubsystem<UAssetEditorSubsystem>()->OnAssetOpenedInEditor().AddStatic(&OnAssetOpened);
 	}
+
+	// The engine's layout for UObject is registered there: loading it first lets this one wrap it instead of being replaced by it
+	FModuleManager::Get().LoadModuleChecked(TEXT("DetailCustomizations"));
+	FPropertyEditorModule& PropertyEditor = FModuleManager::LoadModuleChecked<FPropertyEditorModule>("PropertyEditor");
+	if (const FDetailLayoutCallback* Engine = PropertyEditor.GetClassNameToDetailLayoutNameMap().Find(NAME_Object))
+	{
+		EngineObjectLayout = Engine->DetailLayoutDelegate;
+	}
+	PropertyEditor.RegisterCustomClassLayout(NAME_Object, FOnGetDetailCustomizationInstance::CreateStatic(&MakeOverridesCustomization));
+	CategoriesHandle = UGameplayTagsManager::Get().OnGetCategoriesMetaFromPropertyHandle.AddStatic(&GetOverrideCategories);
 }
 
 void KzMetaData::Unregister()
@@ -525,6 +828,24 @@ void KzMetaData::Unregister()
 	if (UAssetEditorSubsystem* AssetEditors = GEditor ? GEditor->GetEditorSubsystem<UAssetEditorSubsystem>() : nullptr)
 	{
 		AssetEditors->OnAssetOpenedInEditor().Remove(AssetOpenedHandle);
+	}
+
+	if (FPropertyEditorModule* PropertyEditor = FModuleManager::GetModulePtr<FPropertyEditorModule>("PropertyEditor"))
+	{
+		if (EngineObjectLayout.IsBound())
+		{
+			PropertyEditor->RegisterCustomClassLayout(NAME_Object, EngineObjectLayout);
+		}
+		else
+		{
+			PropertyEditor->UnregisterCustomClassLayout(NAME_Object);
+		}
+	}
+	EngineObjectLayout.Unbind();
+
+	if (UGameplayTagsManager* TagsManager = UGameplayTagsManager::GetIfAllocated())
+	{
+		TagsManager->OnGetCategoriesMetaFromPropertyHandle.Remove(CategoriesHandle);
 	}
 }
 

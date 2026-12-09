@@ -330,7 +330,8 @@ namespace
 		return SNew(SBox)
 			.Visibility_Lambda([Target, Name]
 			{
-				return Target->GetValue(Name).IsSet() ? EVisibility::Visible : EVisibility::Hidden;
+				const bool bRemovable = Target->IsOwnValue ? Target->IsOwnValue(Name) : Target->GetValue(Name).IsSet();
+				return bRemovable ? EVisibility::Visible : EVisibility::Hidden;
 			})
 			[
 				PropertyCustomizationHelpers::MakeClearButton(FSimpleDelegate::CreateLambda([Target, Name, OnRemoved]
@@ -382,7 +383,18 @@ namespace
 		}
 
 		Row.ValueContent()[Value];
-		Row.IsEnabled(!Target->IsReadOnly());
+		if (Key->Type == EKzMetaDataValueType::Flag && Target->IsOwnValue)
+		{
+			// An override can't take away a flag it inherits: the property keeps it
+			Row.IsEnabled(TAttribute<bool>::CreateLambda([Target, Name]
+			{
+				return Target->IsOwnValue(Name) || !Target->GetValue(Name).IsSet();
+			}));
+		}
+		else
+		{
+			Row.IsEnabled(!Target->IsReadOnly());
+		}
 
 		Row.CopyAction(FUIAction(
 			FExecuteAction::CreateLambda([Target, Name]

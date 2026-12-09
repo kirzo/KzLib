@@ -17,6 +17,9 @@ struct FKzMetaDataTarget
 	/** Sets the key, or removes it when Value is null. Unbound when the element can't be edited here. */
 	TFunction<void(FName Key, const FString* Value)> SetValue;
 
+	/** Bound on overrides: true if the key is set here, false if it is only inherited. */
+	TFunction<bool(FName Key)> IsOwnValue;
+
 	TOptional<FString> GetValue(FName Key) const;
 	bool IsReadOnly() const { return !SetValue; }
 
@@ -28,6 +31,8 @@ struct FKzMetaDataTarget
 	static FKzMetaDataTarget ForParam(UBlueprint* Blueprint, const FGuid& PinId);
 	static FKzMetaDataTarget ForStruct(UUserDefinedStruct* Struct);
 	static FKzMetaDataTarget ForStructMember(UUserDefinedStruct* Struct, const FGuid& VarGuid);
+	/** A variable Blueprint inherits from a parent Blueprint: what Blueprint overrides for itself and its children. */
+	static FKzMetaDataTarget ForOverride(UBlueprint* Blueprint, const FGuid& VarGuid, const FProperty* Property);
 	/** Read only, for what is declared somewhere else. */
 	static FKzMetaDataTarget ForValues(const TMap<FName, FString>* Values);
 };

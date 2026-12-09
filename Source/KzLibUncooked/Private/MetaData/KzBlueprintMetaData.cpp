@@ -141,6 +141,74 @@ void UKzBlueprintMetaData::RemoveParamValue(const FGuid& PinId, FName Key)
 	});
 }
 
+void UKzBlueprintMetaData::SetOverrideValue(const FGuid& VarGuid, FName Key, const FString* Value)
+{
+	Modify();
+	if (Value)
+	{
+		Overrides.FindOrAdd(VarGuid).MetaData.Add(Key, *Value);
+	}
+	else if (FKzVariableOverride* Override = Overrides.Find(VarGuid))
+	{
+		Override->MetaData.Remove(Key);
+		RemoveIfEmpty(VarGuid);
+	}
+}
+
+void UKzBlueprintMetaData::SetOverrideVisibility(const FGuid& VarGuid, TOptional<EPropertyFlags> Flags)
+{
+	Modify();
+	if (Flags.IsSet())
+	{
+		FKzVariableOverride& Override = Overrides.FindOrAdd(VarGuid);
+		Override.bVisibility = true;
+		Override.VisibilityFlags = uint64(*Flags);
+	}
+	else if (FKzVariableOverride* Override = Overrides.Find(VarGuid))
+	{
+		Override->bVisibility = false;
+		Override->VisibilityFlags = 0;
+		RemoveIfEmpty(VarGuid);
+	}
+}
+
+FKzVariableOverride UKzBlueprintMetaData::Resolve(const UClass* Class, const FGuid& VarGuid)
+{
+	FKzVariableOverride Result;
+	for (; Class; Class = Class->GetSuperClass())
+	{
+		const UKzBlueprintMetaData* MetaData = Find(UBlueprint::GetBlueprintFromClass(Class));
+		const FKzVariableOverride* Override = MetaData ? MetaData->FindOverride(VarGuid) : nullptr;
+		if (!Override)
+		{
+			continue;
+		}
+
+		if (!Result.bVisibility && Override->bVisibility)
+		{
+			Result.bVisibility = true;
+			Result.VisibilityFlags = Override->VisibilityFlags;
+		}
+
+		for (const TPair<FName, FString>& Pair : Override->MetaData)
+		{
+			if (!Result.MetaData.Contains(Pair.Key))
+			{
+				Result.MetaData.Add(Pair);
+			}
+		}
+	}
+	return Result;
+}
+
+void UKzBlueprintMetaData::RemoveIfEmpty(const FGuid& VarGuid)
+{
+	if (const FKzVariableOverride* Override = Overrides.Find(VarGuid); Override && Override->IsEmpty())
+	{
+		Overrides.Remove(VarGuid);
+	}
+}
+
 void UKzBlueprintMetaData::PostInitProperties()
 {
 	Super::PostInitProperties();

@@ -37,7 +37,9 @@ enum class EKzMetaDataUsage : uint8
 	Parameters = 1 << 2,
 	StructMembers = 1 << 3,
 	Functions = 1 << 4,
-	Structs = 1 << 5
+	Structs = 1 << 5,
+	/** Variables a child Blueprint inherits, overridden for itself and its children. Only keys the details panel reads through the property handle take effect. */
+	ChildOverrides = 1 << 6
 };
 ENUM_CLASS_FLAGS(EKzMetaDataUsage);
 
@@ -167,6 +169,10 @@ public:
 	/** Where a Blueprint variable is visible and editable: class defaults, instances, both or neither. */
 	UPROPERTY(Config, EditAnywhere, Category = "Show On")
 	bool bPropertyVisibility = true;
+
+	/** On a variable inherited from a parent Blueprint: its visibility and metadata, overridden for this Blueprint and its children, in details panels only. */
+	UPROPERTY(Config, EditAnywhere, Category = "Show On")
+	bool bChildOverrides = true;
 
 	/** Every key and value as text, with a row to add any key. */
 	UPROPERTY(Config, EditAnywhere, Category = "Show On")

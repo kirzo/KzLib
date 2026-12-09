@@ -91,6 +91,12 @@ bool FKzMetaDataKey::AppliesTo(EKzMetaDataUsage InUsage, const FProperty* Proper
 		return false;
 	}
 
+	// The elements' widgets don't see a container's override: only keys of the row itself apply, and the tag filter through the tags manager
+	if (InUsage == EKzMetaDataUsage::ChildOverrides && Container != EKzMetaDataContainers::Single && !Types.IsEmpty() && Type != EKzMetaDataValueType::TagContainer)
+	{
+		return false;
+	}
+
 	if (Types.IsEmpty())
 	{
 		return true;
@@ -140,6 +146,15 @@ UKzMetaDataSettings::UKzMetaDataSettings()
 		return NewKey;
 	};
 
+	// Keys the details panel reads through the property handle, where a child Blueprint's override reaches them
+	const int32 Overrides = int32(EKzMetaDataUsage::ChildOverrides);
+	auto AddOverridable = [&Add, Overrides](const TCHAR* Key, EKzMetaDataValueType Type, const TCHAR* Description, const TArray<FKzTypeDef>& Types = {}) -> FKzMetaDataKey&
+	{
+		FKzMetaDataKey& NewKey = Add(Key, Type, Description, Types);
+		NewKey.Usage |= Overrides;
+		return NewKey;
+	};
+
 	using EValue = EKzMetaDataValueType;
 
 	const TArray<FKzTypeDef> Numbers = { MakeType(EType::Int32), MakeType(EType::Int64), MakeType(EType::Float) };
@@ -163,25 +178,26 @@ UKzMetaDataSettings::UKzMetaDataSettings()
 	}
 	Add(TEXT("DisplayAfter"), EValue::String, TEXT("Shows the property right after the one named here.")).Usage = NoParams;
 	Add(TEXT("DisplayPriority"), EValue::Int, TEXT("Order in the panel: lower values come first.")).Usage = NoParams;
-	Add(TEXT("NoResetToDefault"), EValue::Flag, TEXT("Never shows the arrow that resets the value to its default.")).Usage = NoParams;
+	Add(TEXT("NoResetToDefault"), EValue::Flag, TEXT("Never shows the arrow that resets the value to its default.")).Usage = NoParams | Overrides;
 	Add(TEXT("InlineEditConditionToggle"), EValue::Flag, TEXT("When this bool is the EditCondition of another property, it shows as a checkbox on that property's row."), { MakeType(EType::Bool) }).Usage = NoParams;
 
 	// Numbers
-	Add(TEXT("NoSpinbox"), EValue::Bool, TEXT("Turns off dragging to change the value."), Numbers);
+	AddOverridable(TEXT("NoSpinbox"), EValue::Bool, TEXT("Turns off dragging to change the value."), Numbers);
 	for (const TArray<FKzTypeDef>* NumberTypes : { &Integers, &Floats })
 	{
 		const EValue Type = NumberTypes == &Integers ? EValue::Int : EValue::Float;
-		Add(TEXT("SliderExponent"), Type, TEXT("How fast the value changes while dragging."), *NumberTypes).Min = 1.0;
-		Add(TEXT("Delta"), Type, TEXT("How much each step of a drag changes the value."), *NumberTypes);
-		Add(TEXT("Multiple"), Type, TEXT("The value snaps to multiples of this."), *NumberTypes);
-		Add(TEXT("ClampMin"), Type, TEXT("The lowest value that can be entered."), *NumberTypes).Group = TEXT("Value Range");
-		Add(TEXT("ClampMax"), Type, TEXT("The highest value that can be entered."), *NumberTypes).Group = TEXT("Value Range");
-		Add(TEXT("UIMin"), Type, TEXT("The lowest value of the slider."), *NumberTypes).Group = TEXT("Value Range");
-		Add(TEXT("UIMax"), Type, TEXT("The highest value of the slider."), *NumberTypes).Group = TEXT("Value Range");
+		AddOverridable(TEXT("SliderExponent"), Type, TEXT("How fast the value changes while dragging."), *NumberTypes).Min = 1.0;
+		AddOverridable(TEXT("Delta"), Type, TEXT("How much each step of a drag changes the value."), *NumberTypes);
+		AddOverridable(TEXT("ClampMin"), Type, TEXT("The lowest value that can be entered."), *NumberTypes).Group = TEXT("Value Range");
+		AddOverridable(TEXT("ClampMax"), Type, TEXT("The highest value that can be entered."), *NumberTypes).Group = TEXT("Value Range");
+		AddOverridable(TEXT("UIMin"), Type, TEXT("The lowest value of the slider."), *NumberTypes).Group = TEXT("Value Range");
+		AddOverridable(TEXT("UIMax"), Type, TEXT("The highest value of the slider."), *NumberTypes).Group = TEXT("Value Range");
 	}
+	// The engine only reads it on integers
+	AddOverridable(TEXT("Multiple"), EValue::Int, TEXT("The value snaps to multiples of this."), Integers);
 	{
 		FKzMetaDataKey& Key = Add(TEXT("ArrayClamp"), EValue::String, TEXT("Limits the value to the valid indices of the array named here."), Integers);
-		Key.Usage = NoParams;
+		Key.Usage = NoParams | Overrides;
 		Key.Group = TEXT("Value Range");
 	}
 
@@ -205,11 +221,11 @@ UKzMetaDataSettings::UKzMetaDataSettings()
 	Add(TEXT("InvalidEnumValues"), EValue::String, TEXT("These values can't be picked, separated by commas."), { MakeType(EType::Enum) });
 
 	// Gameplay tags
-	Add(TEXT("Categories"), EValue::TagContainer, TEXT("Only tags under these can be picked."),
+	AddOverridable(TEXT("Categories"), EValue::TagContainer, TEXT("Only tags under these can be picked."),
 		{ MakeType(EType::Struct, FGameplayTag::StaticStruct()), MakeType(EType::Struct, FGameplayTagContainer::StaticStruct()) }).DisplayName = NSLOCTEXT("KzMetaDataSettings", "TagFilter", "Tag Filter");
 
 	// Assets
-	Add(TEXT("AllowedTypes"), EValue::String, TEXT("The primary asset types that can be picked, separated by commas."), { MakeType(EType::Struct, TBaseStructure<FPrimaryAssetId>::Get()) });
+	AddOverridable(TEXT("AllowedTypes"), EValue::String, TEXT("The primary asset types that can be picked, separated by commas."), { MakeType(EType::Struct, TBaseStructure<FPrimaryAssetId>::Get()) });
 	Add(TEXT("DisplayThumbnail"), EValue::Bool, TEXT("Shows the thumbnail of the asset."), Assets);
 	Add(TEXT("AllowedClasses"), EValue::String, TEXT("Only assets of these classes or interfaces, separated by commas."), Assets);
 	Add(TEXT("DisallowedClasses"), EValue::String, TEXT("No assets of these classes or interfaces, separated by commas."), Assets);
@@ -218,7 +234,7 @@ UKzMetaDataSettings::UKzMetaDataSettings()
 
 	const TArray<FKzTypeDef> DataTables = {
 		MakeType(EType::Struct, FDataTableRowHandle::StaticStruct()), MakeType(EType::Object, UDataTable::StaticClass()), MakeType(EType::SoftObject, UDataTable::StaticClass()) };
-	Add(TEXT("RowType"), EValue::String, TEXT("Only data tables with this row struct."), DataTables);
+	AddOverridable(TEXT("RowType"), EValue::String, TEXT("Only data tables with this row struct."), DataTables);
 	Add(TEXT("RequiredAssetDataTags"), EValue::String, TEXT("Only data tables with these asset registry tags."), DataTables);
 
 	// Classes
@@ -233,12 +249,12 @@ UKzMetaDataSettings::UKzMetaDataSettings()
 		{ MakeType(EType::Struct, TBaseStructure<FLinearColor>::Get()), MakeType(EType::Struct, TBaseStructure<FColor>::Get()) });
 
 	// Instanced structs
-	Add(TEXT("BaseStruct"), EValue::String, TEXT("The struct it can hold, or any of its children."), InstancedStructs);
-	Add(TEXT("ExcludeBaseStruct"), EValue::Flag, TEXT("Only children of the base struct, not the base struct itself."), InstancedStructs).RequiredKey = TEXT("BaseStruct");
-	Add(TEXT("AllowedClasses"), EValue::String, TEXT("Only these structs, separated by commas."), InstancedStructs).DisplayName = NSLOCTEXT("KzMetaDataSettings", "AllowedStructs", "Allowed Structs");
-	Add(TEXT("DisallowedClasses"), EValue::String, TEXT("Not these structs, separated by commas."), InstancedStructs).DisplayName = NSLOCTEXT("KzMetaDataSettings", "DisallowedStructs", "Disallowed Structs");
-	Add(TEXT("ShowTreeView"), EValue::Flag, TEXT("Shows the struct picker as a tree."), InstancedStructs);
-	Add(TEXT("StructTypeConst"), EValue::Flag, TEXT("The struct type can't be changed."), InstancedStructs).DisplayName = NSLOCTEXT("KzMetaDataSettings", "StructTypeConst", "Fixed Struct Type");
+	AddOverridable(TEXT("BaseStruct"), EValue::String, TEXT("The struct it can hold, or any of its children."), InstancedStructs);
+	AddOverridable(TEXT("ExcludeBaseStruct"), EValue::Flag, TEXT("Only children of the base struct, not the base struct itself."), InstancedStructs).RequiredKey = TEXT("BaseStruct");
+	AddOverridable(TEXT("AllowedClasses"), EValue::String, TEXT("Only these structs, separated by commas."), InstancedStructs).DisplayName = NSLOCTEXT("KzMetaDataSettings", "AllowedStructs", "Allowed Structs");
+	AddOverridable(TEXT("DisallowedClasses"), EValue::String, TEXT("Not these structs, separated by commas."), InstancedStructs).DisplayName = NSLOCTEXT("KzMetaDataSettings", "DisallowedStructs", "Disallowed Structs");
+	AddOverridable(TEXT("ShowTreeView"), EValue::Flag, TEXT("Shows the struct picker as a tree."), InstancedStructs);
+	AddOverridable(TEXT("StructTypeConst"), EValue::Flag, TEXT("The struct type can't be changed."), InstancedStructs).DisplayName = NSLOCTEXT("KzMetaDataSettings", "StructTypeConst", "Fixed Struct Type");
 
 	// Widget Blueprints
 	const TSoftClassPtr<UBlueprint> WidgetBlueprint(FSoftObjectPath(TEXT("/Script/UMGEditor.WidgetBlueprint")));
@@ -259,6 +275,11 @@ UKzMetaDataSettings::UKzMetaDataSettings()
 	AddWidget(TEXT("BindWidgetOptional"), TEXT("Child Widget Blueprints can bind a widget to it."), TEXT("UMG|Bind Widget"), UWidget::StaticClass(), TEXT("BindWidget"));
 	AddWidget(TEXT("BindWidgetAnim"), TEXT("Child Widget Blueprints must bind an animation to it."), TEXT("UMG|Bind Widget Anim"), UWidgetAnimation::StaticClass(), TEXT("BindWidgetAnimOptional"));
 	AddWidget(TEXT("BindWidgetAnimOptional"), TEXT("Child Widget Blueprints can bind an animation to it."), TEXT("UMG|Bind Widget Anim"), UWidgetAnimation::StaticClass(), TEXT("BindWidgetAnim"));
+
+	// Overrides only: on its own variables the engine's rows already edit these
+	Add(TEXT("DisplayName"), EValue::String, TEXT("The name the property shows with.")).Usage = Overrides;
+	Add(TEXT("ToolTip"), EValue::String, TEXT("The tooltip of the property.")).Usage = Overrides;
+	Add(TEXT("Category"), EValue::String, TEXT("The category the property shows in.")).Usage = Overrides;
 
 	// Functions
 	Add(TEXT("DefaultToSelf"), EValue::String, TEXT("The input that takes the caller when nothing is connected to it.")).Usage = int32(EKzMetaDataUsage::Functions);
