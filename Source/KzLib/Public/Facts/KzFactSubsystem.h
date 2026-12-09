@@ -26,7 +26,8 @@ struct FKzFactChange
 /**
  * What has happened in the game: gameplay tag -> count, there while its count is above 0. The game, ScriptableFramework and dialogue
  * read and write it, and it is saved with the game. Facts under the Profile Fact Roots of Project Settings -> Kz Facts belong to the
- * profile and outlive a new game. LogKzFacts tells each change; kz.Facts.List shows them all.
+ * profile and outlive a new game; those under the Transient Fact Roots are never saved and go when the world does. LogKzFacts tells
+ * each change; kz.Facts.List shows them all.
  */
 UCLASS()
 class KZLIB_API UKzFactSubsystem : public UGameInstanceSubsystem, public IKzSaveParticipant
@@ -74,6 +75,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Facts")
 	static bool IsProfileFact(FGameplayTag Fact);
 
+	/** Whether Fact is never saved, by the Transient Fact Roots of Project Settings -> Kz Facts. */
+	UFUNCTION(BlueprintPure, Category = "Facts")
+	static bool IsTransientFact(FGameplayTag Fact);
+
 	UPROPERTY(BlueprintAssignable, Category = "Facts")
 	FKzFactChangedSignature OnFactChanged;
 
@@ -83,6 +88,9 @@ public:
 
 	/** The latest changes, oldest first. */
 	const TArray<FKzFactChange>& GetHistory() const { return History; }
+
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
 
 	virtual bool SaveState(EKzSaveScope Scope, FKzSerializedData& OutData) override;
 	virtual void LoadState(EKzSaveScope Scope, FKzSerializedData& Data, int32 SaveVersion) override;
@@ -98,6 +106,9 @@ private:
 
 	void Change(FGameplayTag Fact, int32 Count, const UObject* Instigator);
 
-	/** Removes the facts of Scope, without telling anyone. */
+	/** Removes the facts of Scope, without telling anyone. Transient facts are of no scope. */
 	void Clear(EKzSaveScope Scope);
+
+	/** The game's world goes: its transient facts go with it, without telling anyone, since whoever set them is going too. */
+	void HandleWorldCleanup(UWorld* World, bool bSessionEnded, bool bCleanupResources);
 };

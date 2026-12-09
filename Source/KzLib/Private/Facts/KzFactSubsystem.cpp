@@ -59,7 +59,8 @@ namespace
 		{
 			if (Filter.IsEmpty() || Tag.ToString().Contains(Filter))
 			{
-				Ar.Logf(TEXT("%s = %d%s"), *Tag.ToString(), Subsystem->GetFactCount(Tag), UKzFactSubsystem::IsProfileFact(Tag) ? TEXT(" (profile)") : TEXT(""));
+				const TCHAR* Kind = UKzFactSubsystem::IsTransientFact(Tag) ? TEXT(" (transient)") : UKzFactSubsystem::IsProfileFact(Tag) ? TEXT(" (profile)") : TEXT("");
+				Ar.Logf(TEXT("%s = %d%s"), *Tag.ToString(), Subsystem->GetFactCount(Tag), Kind);
 				++Shown;
 			}
 		}
@@ -164,7 +165,12 @@ bool UKzFactSubsystem::MatchesQuery(const FGameplayTagQuery& Query) const
 
 bool UKzFactSubsystem::IsProfileFact(FGameplayTag Fact)
 {
-	return Fact.MatchesAny(UKzFactSettings::Get()->ProfileFactRoots);
+	return !IsTransientFact(Fact) && Fact.MatchesAny(UKzFactSettings::Get()->ProfileFactRoots);
+}
+
+bool UKzFactSubsystem::IsTransientFact(FGameplayTag Fact)
+{
+	return Fact.MatchesAny(UKzFactSettings::Get()->TransientFactRoots);
 }
 
 void UKzFactSubsystem::Change(FGameplayTag Fact, int32 Count, const UObject* Instigator)
@@ -216,11 +222,46 @@ void UKzFactSubsystem::Clear(EKzSaveScope Scope)
 {
 	for (auto It = Facts.CreateIterator(); It; ++It)
 	{
-		if (IsProfileFact(It.Key()) == (Scope == EKzSaveScope::Profile))
+		if (!IsTransientFact(It.Key()) && IsProfileFact(It.Key()) == (Scope == EKzSaveScope::Profile))
 		{
 			FactTags.RemoveTag(It.Key());
 			It.RemoveCurrent();
 		}
+	}
+}
+
+void UKzFactSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	FWorldDelegates::OnWorldCleanup.AddUObject(this, &UKzFactSubsystem::HandleWorldCleanup);
+}
+
+void UKzFactSubsystem::Deinitialize()
+{
+	FWorldDelegates::OnWorldCleanup.RemoveAll(this);
+	Super::Deinitialize();
+}
+
+void UKzFactSubsystem::HandleWorldCleanup(UWorld* World, bool bSessionEnded, bool bCleanupResources)
+{
+	if (!World || World != GetGameInstance()->GetWorld())
+	{
+		return;
+	}
+
+	int32 Cleared = 0;
+	for (auto It = Facts.CreateIterator(); It; ++It)
+	{
+		if (IsTransientFact(It.Key()))
+		{
+			FactTags.RemoveTag(It.Key());
+			It.RemoveCurrent();
+			++Cleared;
+		}
+	}
+	if (Cleared > 0)
+	{
+		UE_LOG(LogKzFacts, Log, TEXT("Transient facts cleared with the world: %d."), Cleared);
 	}
 }
 
@@ -229,7 +270,7 @@ bool UKzFactSubsystem::SaveState(EKzSaveScope Scope, FKzSerializedData& OutData)
 	FKzFactsSaveData Data;
 	for (const TPair<FGameplayTag, int32>& Pair : Facts)
 	{
-		if (IsProfileFact(Pair.Key) == (Scope == EKzSaveScope::Profile))
+		if (!IsTransientFact(Pair.Key) && IsProfileFact(Pair.Key) == (Scope == EKzSaveScope::Profile))
 		{
 			Data.Facts.Add(Pair);
 		}
@@ -246,8 +287,8 @@ void UKzFactSubsystem::LoadState(EKzSaveScope Scope, FKzSerializedData& Data, in
 	Clear(Scope);
 	for (const TPair<FGameplayTag, int32>& Pair : Loaded.Facts)
 	{
-		// A fact that moved to the other scope since it was saved stays where it was found.
-		if (Pair.Key.IsValid() && Pair.Value > 0)
+		// A fact that moved to the other scope since it was saved stays where it was found; one that became transient is dropped.
+		if (Pair.Key.IsValid() && Pair.Value > 0 && !IsTransientFact(Pair.Key))
 		{
 			Facts.Add(Pair.Key, Pair.Value);
 			FactTags.AddTag(Pair.Key);
