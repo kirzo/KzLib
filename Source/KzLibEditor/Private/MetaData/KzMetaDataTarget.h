@@ -23,7 +23,7 @@ struct FKzMetaDataTarget
 	TOptional<FString> GetValue(FName Key) const;
 	bool IsReadOnly() const { return !SetValue; }
 
-	/** A member variable, or a local one when ScopeGraph is the function graph that declares it. */
+	/** A member variable or a component, or a local variable when ScopeGraph is the function graph that declares it. */
 	static FKzMetaDataTarget ForVariable(UBlueprint* Blueprint, FName VarName, UEdGraph* ScopeGraph);
 	/** A function, custom event or macro. */
 	static FKzMetaDataTarget ForFunction(UK2Node_EditablePinBase* Node);

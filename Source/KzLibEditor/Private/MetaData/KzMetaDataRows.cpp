@@ -45,17 +45,30 @@ namespace
 		}
 	};
 
-	TArray<const FKzMetaDataKey*> GetKeys(EKzMetaDataUsage Usage, const FProperty* Property, const UBlueprint* Blueprint)
+	TArray<const FKzMetaDataKey*> GetKeys(EKzMetaDataUsage Usage, const FProperty* Property, const UBlueprint* Blueprint, const FKzMetaDataKeyFilter& Filter)
 	{
 		TArray<const FKzMetaDataKey*> Keys;
 		TSet<FName> Added;
-		for (const FKzMetaDataKey& Key : UKzMetaDataSettings::Get()->Keys)
+		auto TryAdd = [&](const FKzMetaDataKey& Key)
 		{
-			if (!Key.Key.IsNone() && !Added.Contains(Key.Key) && Key.AppliesTo(Usage, Property, Blueprint))
+			if (!Key.Key.IsNone() && Key.bVariableSection == Filter.bVariableSection && !Added.Contains(Key.Key) && Key.AppliesTo(Usage, Property, Blueprint))
 			{
 				Added.Add(Key.Key);
 				Keys.Add(&Key);
 			}
+		};
+
+		// The settings first: a project can adjust a plugin's key by adding one of the same name
+		if (Filter.bSettingsKeys)
+		{
+			for (const FKzMetaDataKey& Key : UKzMetaDataSettings::Get()->Keys)
+			{
+				TryAdd(Key);
+			}
+		}
+		for (const TPair<FName, FKzMetaDataKey>& Pair : UKzMetaDataSettings::GetRegisteredKeys())
+		{
+			TryAdd(Pair.Value);
 		}
 
 		// Loose keys first, then the groups
@@ -540,34 +553,39 @@ namespace
 		return { nullptr, &Group };
 	}
 
-	void BuildRows(const FRowParent& Root, const FTargetRef& Target, EKzMetaDataUsage Usage, const FProperty* Property, const UBlueprint* Blueprint, const TFunction<void()>& Refresh)
+	bool HasRawRows(const FKzMetaDataKeyFilter& Filter)
+	{
+		return Filter.bSettingsKeys && !Filter.bVariableSection && UKzMetaDataSettings::Get()->bRawEditor;
+	}
+
+	void BuildRows(const FRowParent& Root, const FTargetRef& Target, EKzMetaDataUsage Usage, const FProperty* Property, const UBlueprint* Blueprint, const TFunction<void()>& Refresh, const FKzMetaDataKeyFilter& Filter)
 	{
 		TMap<FString, IDetailGroup*> Groups;
-		for (const FKzMetaDataKey* Key : GetKeys(Usage, Property, Blueprint))
+		for (const FKzMetaDataKey* Key : GetKeys(Usage, Property, Blueprint, Filter))
 		{
 			AddKeyRow(GetGroup(Root, Key->Group, Groups), Target, *Key);
 		}
 
-		if (UKzMetaDataSettings::Get()->bRawEditor)
+		if (HasRawRows(Filter))
 		{
 			AddRawRows(Root, Target, Refresh);
 		}
 	}
 }
 
-bool FKzMetaDataRows::HasRows(EKzMetaDataUsage Usage, const FProperty* Property, const UBlueprint* Blueprint)
+bool FKzMetaDataRows::HasRows(EKzMetaDataUsage Usage, const FProperty* Property, const UBlueprint* Blueprint, const FKzMetaDataKeyFilter& Filter)
 {
-	return UKzMetaDataSettings::Get()->bRawEditor || !GetKeys(Usage, Property, Blueprint).IsEmpty();
+	return HasRawRows(Filter) || !GetKeys(Usage, Property, Blueprint, Filter).IsEmpty();
 }
 
-void FKzMetaDataRows::Build(const TSharedRef<FKzMetaDataTarget>& Target, EKzMetaDataUsage Usage, const FProperty* Property, const UBlueprint* Blueprint, IDetailCategoryBuilder& Category, const TFunction<void()>& Refresh)
+void FKzMetaDataRows::Build(const TSharedRef<FKzMetaDataTarget>& Target, EKzMetaDataUsage Usage, const FProperty* Property, const UBlueprint* Blueprint, IDetailCategoryBuilder& Category, const TFunction<void()>& Refresh, const FKzMetaDataKeyFilter& Filter)
 {
-	BuildRows({ &Category, nullptr }, Target, Usage, Property, Blueprint, Refresh);
+	BuildRows({ &Category, nullptr }, Target, Usage, Property, Blueprint, Refresh, Filter);
 }
 
-void FKzMetaDataRows::Build(const TSharedRef<FKzMetaDataTarget>& Target, EKzMetaDataUsage Usage, const FProperty* Property, const UBlueprint* Blueprint, IDetailGroup& Group, const TFunction<void()>& Refresh)
+void FKzMetaDataRows::Build(const TSharedRef<FKzMetaDataTarget>& Target, EKzMetaDataUsage Usage, const FProperty* Property, const UBlueprint* Blueprint, IDetailGroup& Group, const TFunction<void()>& Refresh, const FKzMetaDataKeyFilter& Filter)
 {
-	BuildRows({ nullptr, &Group }, Target, Usage, Property, Blueprint, Refresh);
+	BuildRows({ nullptr, &Group }, Target, Usage, Property, Blueprint, Refresh, Filter);
 }
 
 #if WITH_DEV_AUTOMATION_TESTS

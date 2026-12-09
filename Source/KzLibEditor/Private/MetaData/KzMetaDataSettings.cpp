@@ -13,6 +13,12 @@ namespace
 {
 	using EType = EPropertyBagPropertyType;
 
+	TArray<TPair<FName, FKzMetaDataKey>>& RegisteredKeys()
+	{
+		static TArray<TPair<FName, FKzMetaDataKey>> Keys;
+		return Keys;
+	}
+
 	FKzTypeDef MakeType(EType Type, const UObject* Object = nullptr)
 	{
 		return FKzTypeDef(Type, Object);
@@ -43,6 +49,20 @@ bool FKzMetaDataKey::AppliesTo(EKzMetaDataUsage InUsage, const FProperty* Proper
 	if (!(Usage & int32(InUsage)))
 	{
 		return false;
+	}
+
+	if (!ParentClasses.IsEmpty())
+	{
+		const UClass* Parent = Blueprint ? Blueprint->ParentClass.Get() : nullptr;
+		const bool bSupported = Parent && ParentClasses.ContainsByPredicate([Parent](const TSoftClassPtr<UObject>& Class)
+		{
+			return Class.Get() && Parent->IsChildOf(Class.Get());
+		});
+
+		if (!bSupported)
+		{
+			return false;
+		}
 	}
 
 	if (!Blueprints.IsEmpty())
@@ -291,6 +311,24 @@ UKzMetaDataSettings::UKzMetaDataSettings()
 	Keys.StableSort([](const FKzMetaDataKey& A, const FKzMetaDataKey& B)
 	{
 		return A.Key.LexicalLess(B.Key);
+	});
+}
+
+const TArray<TPair<FName, FKzMetaDataKey>>& UKzMetaDataSettings::GetRegisteredKeys()
+{
+	return RegisteredKeys();
+}
+
+void KzMetaData::RegisterKey(FName Owner, const FKzMetaDataKey& Key)
+{
+	RegisteredKeys().Emplace(Owner, Key);
+}
+
+void KzMetaData::UnregisterKeys(FName Owner)
+{
+	RegisteredKeys().RemoveAll([Owner](const TPair<FName, FKzMetaDataKey>& Pair)
+	{
+		return Pair.Key == Owner;
 	});
 }
 

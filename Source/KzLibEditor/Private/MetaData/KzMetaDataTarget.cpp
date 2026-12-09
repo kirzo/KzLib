@@ -2,6 +2,7 @@
 
 #include "MetaData/KzMetaDataTarget.h"
 #include "Engine/Blueprint.h"
+#include "Engine/SCS_Node.h"
 #include "Engine/UserDefinedStruct.h"
 #include "K2Node_CustomEvent.h"
 #include "K2Node_FunctionEntry.h"
@@ -14,20 +15,27 @@
 
 namespace
 {
-	/** The variable's description, and the object to modify before changing it. */
-	FBPVariableDescription* FindVariable(UBlueprint* Blueprint, FName VarName, const TWeakObjectPtr<UEdGraph>& ScopeGraph, UObject*& OutOwner)
+	/** The variable's metadata, and the object to modify before changing it. A component keeps its metadata on its construction script node. */
+	TArray<FBPVariableMetaDataEntry>* FindVariableMetaData(UBlueprint* Blueprint, FName VarName, const TWeakObjectPtr<UEdGraph>& ScopeGraph, UObject*& OutOwner)
 	{
 		if (ScopeGraph.IsExplicitlyNull())
 		{
 			const int32 Index = FBlueprintEditorUtils::FindNewVariableIndex(Blueprint, VarName);
-			OutOwner = Blueprint;
-			return Index != INDEX_NONE ? &Blueprint->NewVariables[Index] : nullptr;
+			if (Index != INDEX_NONE)
+			{
+				OutOwner = Blueprint;
+				return &Blueprint->NewVariables[Index].MetaDataArray;
+			}
+
+			USCS_Node* Node = FBlueprintEditorUtils::FindSCS_Node(Blueprint, VarName);
+			OutOwner = Node;
+			return Node ? &Node->MetaDataArray : nullptr;
 		}
 
 		UK2Node_FunctionEntry* Entry = nullptr;
 		FBPVariableDescription* Variable = ScopeGraph.IsValid() ? FBlueprintEditorUtils::FindLocalVariable(Blueprint, ScopeGraph.Get(), VarName, &Entry) : nullptr;
 		OutOwner = Entry;
-		return Variable;
+		return Variable ? &Variable->MetaDataArray : nullptr;
 	}
 
 	FKismetUserDeclaredFunctionMetadata* GetFunctionMetaData(UK2Node_EditablePinBase* Node)
@@ -65,9 +73,9 @@ FKzMetaDataTarget FKzMetaDataTarget::ForVariable(UBlueprint* Blueprint, FName Va
 	{
 		TMap<FName, FString> Values;
 		UObject* Owner = nullptr;
-		if (const FBPVariableDescription* Variable = WeakBlueprint.IsValid() ? FindVariable(WeakBlueprint.Get(), VarName, WeakGraph, Owner) : nullptr)
+		if (const TArray<FBPVariableMetaDataEntry>* MetaData = WeakBlueprint.IsValid() ? FindVariableMetaData(WeakBlueprint.Get(), VarName, WeakGraph, Owner) : nullptr)
 		{
-			for (const FBPVariableMetaDataEntry& Entry : Variable->MetaDataArray)
+			for (const FBPVariableMetaDataEntry& Entry : *MetaData)
 			{
 				Values.Add(Entry.DataKey, Entry.DataValue);
 			}
@@ -78,20 +86,31 @@ FKzMetaDataTarget FKzMetaDataTarget::ForVariable(UBlueprint* Blueprint, FName Va
 	{
 		UBlueprint* BlueprintObj = WeakBlueprint.Get();
 		UObject* Owner = nullptr;
-		FBPVariableDescription* Variable = BlueprintObj ? FindVariable(BlueprintObj, VarName, WeakGraph, Owner) : nullptr;
-		if (!Variable || !Owner)
+		TArray<FBPVariableMetaDataEntry>* MetaData = BlueprintObj ? FindVariableMetaData(BlueprintObj, VarName, WeakGraph, Owner) : nullptr;
+		if (!MetaData || !Owner)
 		{
 			return;
 		}
 
 		Owner->Modify();
-		if (Value)
+		FBPVariableMetaDataEntry* Entry = MetaData->FindByPredicate([Key](const FBPVariableMetaDataEntry& Candidate)
 		{
-			Variable->SetMetaData(Key, *Value);
+			return Candidate.DataKey == Key;
+		});
+		if (!Value)
+		{
+			MetaData->RemoveAll([Key](const FBPVariableMetaDataEntry& Candidate)
+			{
+				return Candidate.DataKey == Key;
+			});
+		}
+		else if (Entry)
+		{
+			Entry->DataValue = *Value;
 		}
 		else
 		{
-			Variable->RemoveMetaData(Key);
+			MetaData->Emplace(Key, *Value);
 		}
 		FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BlueprintObj);
 	};

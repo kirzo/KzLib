@@ -676,29 +676,46 @@ void FKzVariableMetaDataCustomization::CustomizeDetails(IDetailLayoutBuilder& De
 
 	const UKzMetaDataSettings* Settings = UKzMetaDataSettings::Get();
 	const UFunction* Scope = Property->GetOwner<UFunction>();
-	if (Scope ? !Settings->bLocalVariables : !Settings->bVariables)
+	const FName VarName = Property->GetFName();
+	UEdGraph* ScopeGraph = Scope ? FBlueprintEditorUtils::FindScopeGraph(BlueprintObj, Scope) : nullptr;
+	const bool bComponent = !Scope && FBlueprintEditorUtils::FindSCS_Node(BlueprintObj, VarName) != nullptr;
+	const bool bDeclaredHere = Scope
+		? ScopeGraph && FBlueprintEditorUtils::FindLocalVariable(BlueprintObj, ScopeGraph, VarName) != nullptr
+		: bComponent || FBlueprintEditorUtils::FindNewVariableIndex(BlueprintObj, VarName) != INDEX_NONE;
+
+	const EKzMetaDataUsage Usage = Scope ? EKzMetaDataUsage::LocalVariables : bComponent ? EKzMetaDataUsage::Components : EKzMetaDataUsage::Variables;
+	const TFunction<void()> Refresh = MakeRefresh(DetailLayout);
+
+	// Show On switches off the settings' keys and the rest of this panel; the keys plugins register always show
+	FKzMetaDataKeyFilter Keys;
+	Keys.bSettingsKeys = Scope ? Settings->bLocalVariables : Settings->bVariables;
+
+	if (bDeclaredHere)
+	{
+		FKzMetaDataKeyFilter SectionKeys = Keys;
+		SectionKeys.bVariableSection = true;
+		const FKzMetaDataTarget Target = FKzMetaDataTarget::ForVariable(BlueprintObj, VarName, ScopeGraph);
+		FKzMetaDataRows::Build(MakeShared<FKzMetaDataTarget>(Target), Usage, Property, BlueprintObj, DetailLayout.EditCategory(TEXT("Variable")), Refresh, SectionKeys);
+	}
+
+	if (!Keys.bSettingsKeys && !FKzMetaDataRows::HasRows(Usage, Property, BlueprintObj, Keys))
 	{
 		return;
 	}
 
-	const FName VarName = Property->GetFName();
-	UEdGraph* ScopeGraph = Scope ? FBlueprintEditorUtils::FindScopeGraph(BlueprintObj, Scope) : nullptr;
-	const bool bDeclaredHere = Scope
-		? ScopeGraph && FBlueprintEditorUtils::FindLocalVariable(BlueprintObj, ScopeGraph, VarName) != nullptr
-		: FBlueprintEditorUtils::FindNewVariableIndex(BlueprintObj, VarName) != INDEX_NONE;
-
 	// A variable of a parent Blueprint is overridden here, for this Blueprint and its children. Components, timelines and C++ properties stay read only
-	const FGuid InheritedGuid = !Scope && !bDeclaredHere && Settings->bChildOverrides
+	const FGuid InheritedGuid = Keys.bSettingsKeys && !Scope && !bDeclaredHere && Settings->bChildOverrides
 		? FBlueprintEditorUtils::FindMemberVariableGuidByName(UBlueprint::GetBlueprintFromClass(BlueprintObj->ParentClass), VarName)
 		: FGuid();
+	const bool bMemberVariable = Keys.bSettingsKeys && !Scope && !bComponent;
 
 	IDetailCategoryBuilder& Category = EditMetaDataCategory(DetailLayout, TEXT("Variable"));
-	if (!Scope && Settings->bPropertyVisibility && (bDeclaredHere || InheritedGuid.IsValid()))
+	if (bMemberVariable && Settings->bPropertyVisibility && (bDeclaredHere || InheritedGuid.IsValid()))
 	{
 		AddPropertyVisibility(Category, bDeclaredHere ? MakeVisibilityAccess(BlueprintObj, VarName) : MakeOverrideVisibilityAccess(BlueprintObj, InheritedGuid, Property));
 	}
 
-	if (!Scope)
+	if (bMemberVariable)
 	{
 		AddDefaultValueWithoutCondition(DetailLayout, BlueprintObj, Property);
 	}
@@ -706,13 +723,12 @@ void FKzVariableMetaDataCustomization::CustomizeDetails(IDetailLayoutBuilder& De
 	if (InheritedGuid.IsValid())
 	{
 		const FKzMetaDataTarget Target = FKzMetaDataTarget::ForOverride(BlueprintObj, InheritedGuid, Property);
-		FKzMetaDataRows::Build(MakeShared<FKzMetaDataTarget>(Target), EKzMetaDataUsage::ChildOverrides, Property, BlueprintObj, Category, MakeRefresh(DetailLayout));
+		FKzMetaDataRows::Build(MakeShared<FKzMetaDataTarget>(Target), EKzMetaDataUsage::ChildOverrides, Property, BlueprintObj, Category, Refresh, Keys);
 		return;
 	}
 
 	const FKzMetaDataTarget Target = bDeclaredHere ? FKzMetaDataTarget::ForVariable(BlueprintObj, VarName, ScopeGraph) : FKzMetaDataTarget::ForValues(Property->GetMetaDataMap());
-	const EKzMetaDataUsage Usage = Scope ? EKzMetaDataUsage::LocalVariables : EKzMetaDataUsage::Variables;
-	FKzMetaDataRows::Build(MakeShared<FKzMetaDataTarget>(Target), Usage, Property, BlueprintObj, Category, MakeRefresh(DetailLayout));
+	FKzMetaDataRows::Build(MakeShared<FKzMetaDataTarget>(Target), Usage, Property, BlueprintObj, Category, Refresh, Keys);
 }
 
 TSharedPtr<IDetailCustomization> FKzFunctionMetaDataCustomization::MakeInstance(TSharedPtr<IBlueprintEditor> BlueprintEditor)
