@@ -21,12 +21,15 @@ DECLARE_DELEGATE_OneParam(FKzOnGraphNodeDoubleClicked, const UKzEdGraphNode&);
 
 namespace KzGraphEditor
 {
-	/** Gives the nodes of Struct, and of the structs below it, a body under their title. Domains register from their editor module. */
-	KZGRAPHEDITOR_API void RegisterNodeBody(const UScriptStruct* Struct, FKzOnMakeGraphNodeBody MakeBody);
+	/** Gives the nodes of Struct, and of the structs below it, a body under their title. A NodeWidth fixes how wide they are, so a long subtitle is cut instead of widening them. Domains register from their editor module. */
+	KZGRAPHEDITOR_API void RegisterNodeBody(const UScriptStruct* Struct, FKzOnMakeGraphNodeBody MakeBody, float NodeWidth = 0.0f);
 	KZGRAPHEDITOR_API void UnregisterNodeBody(const UScriptStruct* Struct);
 
 	/** The body registered for the node's struct or its closest parent; null for none. */
 	TSharedPtr<SWidget> MakeNodeBody(const UKzEdGraphNode& Node);
+
+	/** The width registered with the node's body; zero for a node as wide as what it holds. */
+	float GetNodeWidth(const UKzEdGraphNode& Node);
 
 	/** Gives the nodes of Struct, and of the structs below it, an answer to a double click. */
 	KZGRAPHEDITOR_API void RegisterNodeDoubleClick(const UScriptStruct* Struct, FKzOnGraphNodeDoubleClicked OnDoubleClicked);

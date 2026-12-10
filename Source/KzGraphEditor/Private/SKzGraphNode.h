@@ -34,6 +34,7 @@ public:
 	virtual void UpdateGraphNode() override;
 	virtual void AddPin(const TSharedRef<SGraphPin>& PinToAdd) override;
 	virtual TSharedPtr<SGraphPin> CreatePinWidget(UEdGraphPin* Pin) const override;
+	virtual FVector2D ComputeDesiredSize(float LayoutScaleMultiplier) const override;
 
 protected:
 	virtual void CreateBelowPinControls(TSharedPtr<SVerticalBox> MainBox) override;
@@ -50,4 +51,7 @@ private:
 
 	TSharedPtr<SHorizontalBox> TopPinBox;
 	TSharedPtr<SHorizontalBox> BottomPinBox;
+
+	/** The width its domain fixed for the node; zero when it is as wide as what it holds. */
+	float FixedWidth = 0.0f;
 };

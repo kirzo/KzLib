@@ -35,9 +35,15 @@ namespace
 		return true;
 	}
 
-	TMap<TWeakObjectPtr<const UScriptStruct>, FKzOnMakeGraphNodeBody>& GetNodeBodies()
+	struct FNodeBody
 	{
-		static TMap<TWeakObjectPtr<const UScriptStruct>, FKzOnMakeGraphNodeBody> NodeBodies;
+		FKzOnMakeGraphNodeBody Make;
+		float Width = 0.0f;
+	};
+
+	TMap<TWeakObjectPtr<const UScriptStruct>, FNodeBody>& GetNodeBodies()
+	{
+		static TMap<TWeakObjectPtr<const UScriptStruct>, FNodeBody> NodeBodies;
 		return NodeBodies;
 	}
 
@@ -48,12 +54,12 @@ namespace
 	}
 
 	/** The entry of the node's struct or its closest parent. */
-	template <typename DelegateType>
-	const DelegateType* FindForNode(const TMap<TWeakObjectPtr<const UScriptStruct>, DelegateType>& Map, const UKzEdGraphNode& Node)
+	template <typename ValueType>
+	const ValueType* FindForNode(const TMap<TWeakObjectPtr<const UScriptStruct>, ValueType>& Map, const UKzEdGraphNode& Node)
 	{
 		for (const UStruct* Struct = Node.Node.GetScriptStruct(); Struct; Struct = Struct->GetSuperStruct())
 		{
-			if (const DelegateType* Found = Map.Find(Cast<UScriptStruct>(Struct)))
+			if (const ValueType* Found = Map.Find(Cast<UScriptStruct>(Struct)))
 			{
 				return Found;
 			}
@@ -142,9 +148,9 @@ namespace
 	}
 }
 
-void KzGraphEditor::RegisterNodeBody(const UScriptStruct* Struct, FKzOnMakeGraphNodeBody MakeBody)
+void KzGraphEditor::RegisterNodeBody(const UScriptStruct* Struct, FKzOnMakeGraphNodeBody MakeBody, float NodeWidth)
 {
-	GetNodeBodies().Add(Struct, MoveTemp(MakeBody));
+	GetNodeBodies().Add(Struct, FNodeBody{ MoveTemp(MakeBody), NodeWidth });
 }
 
 void KzGraphEditor::UnregisterNodeBody(const UScriptStruct* Struct)
@@ -158,8 +164,14 @@ void KzGraphEditor::UnregisterNodeBody(const UScriptStruct* Struct)
 
 TSharedPtr<SWidget> KzGraphEditor::MakeNodeBody(const UKzEdGraphNode& Node)
 {
-	const FKzOnMakeGraphNodeBody* MakeBody = FindForNode(GetNodeBodies(), Node);
-	return MakeBody && MakeBody->IsBound() ? MakeBody->Execute(Node) : nullptr;
+	const FNodeBody* Body = FindForNode(GetNodeBodies(), Node);
+	return Body && Body->Make.IsBound() ? Body->Make.Execute(Node) : nullptr;
+}
+
+float KzGraphEditor::GetNodeWidth(const UKzEdGraphNode& Node)
+{
+	const FNodeBody* Body = FindForNode(GetNodeBodies(), Node);
+	return Body ? Body->Width : 0.0f;
 }
 
 void KzGraphEditor::RegisterNodeDoubleClick(const UScriptStruct* Struct, FKzOnGraphNodeDoubleClicked OnDoubleClicked)

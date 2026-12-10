@@ -233,6 +233,9 @@ void SKzGraphNode::Construct(const FArguments& InArgs, UKzEdGraphNodeBase* InNod
 
 void SKzGraphNode::UpdateGraphNode()
 {
+	const UKzEdGraphNode* Node = Cast<UKzEdGraphNode>(GraphNode);
+	FixedWidth = Node ? KzGraphEditor::GetNodeWidth(*Node) : 0.0f;
+
 	if (!IsVertical())
 	{
 		SGraphNode::UpdateGraphNode();
@@ -363,6 +366,16 @@ TSharedPtr<SGraphPin> SKzGraphNode::CreatePinWidget(UEdGraphPin* Pin) const
 	return SNew(SKzGraphPin, Pin);
 }
 
+FVector2D SKzGraphNode::ComputeDesiredSize(float LayoutScaleMultiplier) const
+{
+	FVector2D Size = SGraphNode::ComputeDesiredSize(LayoutScaleMultiplier);
+	if (FixedWidth > 0.0f)
+	{
+		Size.X = FixedWidth;
+	}
+	return Size;
+}
+
 void SKzGraphNode::CreateBelowPinControls(TSharedPtr<SVerticalBox> MainBox)
 {
 	MainBox->AddSlot()
@@ -402,6 +415,8 @@ TSharedRef<SWidget> SKzGraphNode::CreateTitleWidget(TSharedPtr<SNodeTitle> InNod
 				SNew(STextBlock)
 				.TextStyle(FAppStyle::Get(), "Graph.Node.NodeTitleExtraLines")
 				.Text(Subtitle)
+				.ToolTipText(Subtitle)
+				.OverflowPolicy(ETextOverflowPolicy::MiddleEllipsis)
 			]
 		];
 	}
