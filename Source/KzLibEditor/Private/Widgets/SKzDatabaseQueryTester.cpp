@@ -50,7 +50,7 @@ namespace KzDatabaseQueryTester
 			const UClass* Class = Blueprint->GeneratedClass;
 			if (const UObject* Defaults = Class ? Class->GetDefaultObject() : nullptr)
 			{
-				GetObjectsWithOuter(Defaults, Subobjects, /*bIncludeNestedObjects=*/false);
+				GetObjectsWithOuter(Defaults, Subobjects, EGetObjectsFlags::None);
 			}
 			for (const UBlueprintGeneratedClass* BlueprintClass = Cast<UBlueprintGeneratedClass>(Class); BlueprintClass; BlueprintClass = Cast<UBlueprintGeneratedClass>(BlueprintClass->GetSuperClass()))
 			{
@@ -72,7 +72,7 @@ namespace KzDatabaseQueryTester
 		}
 		else
 		{
-			GetObjectsWithOuter(Source, Subobjects, /*bIncludeNestedObjects=*/true);
+			GetObjectsWithOuter(Source, Subobjects, EGetObjectsFlags::IncludeNestedObjects);
 		}
 
 		for (const UObject* Subobject : Subobjects)

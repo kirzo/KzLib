@@ -92,7 +92,7 @@ void UKzDatabaseInlineValidator::Validate_Implementation(const UObject* Asset, T
 	{
 		Owners.Add(Asset);
 		TArray<UObject*> Subobjects;
-		GetObjectsWithOuter(Asset, Subobjects, /*bIncludeNestedObjects=*/true);
+		GetObjectsWithOuter(Asset, Subobjects, EGetObjectsFlags::IncludeNestedObjects);
 		Owners.Append(Subobjects);
 	}
 

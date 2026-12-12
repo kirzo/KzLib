@@ -43,22 +43,22 @@ namespace
 
 void IKzSaveParticipant::ResetSaveState_Implementation()
 {
-	UKzSerializationLibrary::ResetSaveGameProperties(_getUObject());
+	UKzSerializationLibrary::ResetSaveGameProperties(Cast<UObject>(this));
 }
 
 bool IKzSaveParticipant::SaveState(EKzSaveScope Scope, FKzSerializedData& OutData)
 {
-	return SaveProperties(_getUObject(), Scope, OutData);
+	return SaveProperties(Cast<UObject>(this), Scope, OutData);
 }
 
 void IKzSaveParticipant::LoadState(EKzSaveScope Scope, FKzSerializedData& Data, int32 SaveVersion)
 {
-	LoadProperties(_getUObject(), Scope, Data, SaveVersion);
+	LoadProperties(Cast<UObject>(this), Scope, Data, SaveVersion);
 }
 
 void IKzSaveParticipant::ResetState(EKzSaveScope Scope)
 {
-	ResetProperties(_getUObject(), Scope);
+	ResetProperties(Cast<UObject>(this), Scope);
 }
 
 bool IKzSaveParticipant::SaveObject(UObject* Participant, EKzSaveScope Scope, FKzSerializedData& OutData)

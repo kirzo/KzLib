@@ -74,7 +74,7 @@ int32 UKzBitmaskLibrary::RemoveFlags(int32 Mask, int32 Flags)
 
 int32 UKzBitmaskLibrary::CountSetFlags(int32 Mask)
 {
-	return FMath::CountBits(static_cast<uint64>(static_cast<uint32>(Mask)));
+	return FMath::CountBits(static_cast<uint32>(Mask));
 }
 
 // === Integer shifts ===
@@ -166,7 +166,7 @@ uint8 UKzBitmaskLibrary::RemoveFlagsByte(uint8 Mask, uint8 Flags)
 
 int32 UKzBitmaskLibrary::CountSetFlagsByte(uint8 Mask)
 {
-	return FMath::CountBits(static_cast<uint64>(Mask));
+	return FMath::CountBits(static_cast<uint32>(Mask));
 }
 
 // === Byte (uint8) bitwise operators ===
