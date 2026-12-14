@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Unreal%20Engine-5.x-blue?logo=unrealengine" alt="Unreal Engine 5.x" />
+  <img src="https://img.shields.io/badge/Unreal%20Engine-5.9-blue?logo=unrealengine" alt="Unreal Engine 5.9" />
   <img src="https://img.shields.io/badge/language-C%2B%2B20-00599C?logo=c%2B%2B" alt="C++20" />
   <img src="https://img.shields.io/badge/Blueprint-ready-orange" alt="Blueprint ready" />
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="MIT License" />
@@ -54,7 +54,7 @@
 It is intentionally **modular** and **dependency-free** beyond Unreal itself, so you can drop it into any project without dragging in unrelated systems. KzLib is the foundation for larger frameworks I maintain, including:
 
 - **[ScriptableFramework](https://github.com/kirzo/ScriptableFramework)** — a data-driven gameplay framework.
-- **[Axon Physics](https://kirzo.dev/axon-physics/)** — a custom simulation/physics layer.
+- **[KzGameplay](https://github.com/kirzo/KzGameplay)** — gameplay systems: input, interaction, inventory, combat, AI and more.
 
 If you build advanced gameplay, simulation, or tooling on top of UE, KzLib gives you the kind of primitives the engine *almost* provides — but cleaner, safer, and more composable.
 
@@ -68,7 +68,9 @@ KzLib ships as a multi-module Unreal plugin so you only pay for what you use:
 |--------------------|---------------|--------------------------------------------------------------------------------------------------|
 | **`KzLib`**        | Runtime       | Core: math, geometry, collision, spatial, containers, database, components, serialization, etc. |
 | **`KzLibECS`**     | Runtime       | Lightweight ECS (Entity, Storage, Registry, View, System) built on `THandleArray`.              |
+| **`KzGraph`**      | Runtime       | Base of graph assets (`UKzGraph`, `FKzGraphNode`): nodes compiled into one block of memory and flat link arrays, read by index. |
 | **`KzLibEditor`**  | Editor        | Property customizations, asset editors, component visualizers, validators, Slate widgets.        |
+| **`KzGraphEditor`**| Editor        | Shared asset editor for any `UKzGraph`: graph schema, compiler, search, validation panel and an optional preview viewport. |
 | **`KzLibUncooked`**| UncookedOnly  | Custom K2 (Blueprint) nodes that drive wildcard-typed pins (e.g. `EvaluateDatabaseAsset`).      |
 
 The runtime modules are dependency-free outside of Unreal. The editor modules only load in editor builds and never enter cooked builds.
@@ -228,7 +230,7 @@ The plugin ships a `Shaders/` folder mapped to `/KzLib` at module startup so you
 
 ## Requirements
 
-- **Unreal Engine 5.x** with C++20 enabled (the codebase uses C++20 concepts and `requires` expressions).
+- **Unreal Engine 5.9** with C++20 enabled (the codebase uses C++20 concepts and `requires` expressions). The `5.7` branch keeps the version for 5.7.
 - A C++-enabled project (the plugin contains C++ source modules).
 - A toolchain capable of compiling UE plugins:
   - **Windows** — Visual Studio 2022 with the *Game development with C++* workload.
@@ -331,6 +333,8 @@ KzLib/
 │   │       ├── KzEcsSystem.h
 │   │       ├── KzEcsSystemGroup.h
 │   │       └── KzEcsView.h
+│   ├── KzGraph/            # Runtime graph asset base (UKzGraph, FKzGraphNode)
+│   ├── KzGraphEditor/      # Editor for any UKzGraph (schema, compiler, preview)
 │   ├── KzLibEditor/        # Editor module (customizations, asset editors, widgets, validation)
 │   └── KzLibUncooked/      # UncookedOnly module (custom K2 nodes)
 ├── KzLib.uplugin
@@ -514,7 +518,7 @@ RegisterAssetTypeAction<UMyAsset, FKzArrayAssetEditor>(
 ## Related Projects
 
 - **[ScriptableFramework](https://github.com/kirzo/ScriptableFramework)** — data-driven gameplay framework built on top of KzLib.
-- **[Axon Physics](https://kirzo.dev/axon-physics/)** — custom simulation/physics system that uses KzLib's geometry, raycasting, GJK and spatial structures.
+- **[KzGameplay](https://github.com/kirzo/KzGameplay)** — gameplay framework built on KzLib and ScriptableFramework.
 
 ---
 
