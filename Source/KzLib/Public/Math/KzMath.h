@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "Math/Quat.h"
 #include "Math/Vector.h"
 #include "Math/UnrealMathUtility.h"
 
@@ -44,5 +45,18 @@ public:
 		const float AngleB = FMath::RadiansToDegrees(FMath::Acos(DotB));
 
 		return FMath::Abs(AngleA - AngleB);
+	}
+
+	/**
+	 * Yaw a rotation is left with once stood up, its up axis swung back onto the world's by the shortest turn.
+	 * Unlike the rotator's yaw, it holds for an object lying on its side or rolled past 90 degrees.
+	 * @param Rotation The object's rotation.
+	 * @return The yaw in degrees.
+	 */
+	FORCEINLINE static double GetUprightYaw(const FQuat& Rotation)
+	{
+		const FQuat Upright = FQuat::FindBetweenNormals(Rotation.GetUpVector(), FVector::UpVector) * Rotation;
+		const FVector Forward = Upright.GetForwardVector();
+		return FMath::RadiansToDegrees(FMath::Atan2(Forward.Y, Forward.X));
 	}
 };
