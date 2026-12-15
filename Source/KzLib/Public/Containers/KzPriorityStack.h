@@ -240,6 +240,21 @@ namespace Kz
 			return Result;
 		}
 
+		/** Calls Callable(Entry, Key, Priority) for each element, in the order GetSortedElements gives them. */
+		template <typename TCallable>
+		void ForEachSorted(TCallable Callable) const
+		{
+			TArray<const FPriorityEntry*> Temp;
+			Temp.Reserve(Stack.Num());
+			for (const FPriorityEntry& E : Stack) Temp.Add(&E);
+
+			Temp.Sort();
+			for (const FPriorityEntry* E : Temp)
+			{
+				::Invoke(Callable, E->Entry, E->Key, E->Priority);
+			}
+		}
+
 	private:
 
 		struct FPriorityEntry
