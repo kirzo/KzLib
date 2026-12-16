@@ -70,7 +70,7 @@ KzLib ships as a multi-module Unreal plugin so you only pay for what you use:
 | **`KzLibECS`**     | Runtime       | Lightweight ECS (Entity, Storage, Registry, View, System) built on `THandleArray`.              |
 | **`KzGraph`**      | Runtime       | Base of graph assets (`UKzGraph`, `FKzGraphNode`): nodes compiled into one block of memory and flat link arrays, read by index. |
 | **`KzLibEditor`**  | Editor        | Property customizations, asset editors, component visualizers, validators, Slate widgets.        |
-| **`KzGraphEditor`**| Editor        | Shared asset editor for any `UKzGraph`: graph schema, compiler, search, validation panel and an optional preview viewport. |
+| **`KzGraphEditor`**| Editor        | Shared asset editor for any `UKzGraph`: graph schema, compiler, search, validation panel and an optional preview viewport. `UKzGraphEditingLibrary` builds and reads graphs from Python or Editor Utility Blueprints, and `Content/Python/kz_graph_toolset` offers it as tools to the editor's MCP server when Epic's Toolset Registry is enabled. |
 | **`KzLibUncooked`**| UncookedOnly  | Custom K2 (Blueprint) nodes that drive wildcard-typed pins (e.g. `EvaluateDatabaseAsset`).      |
 
 The runtime modules are dependency-free outside of Unreal. The editor modules only load in editor builds and never enter cooked builds.
