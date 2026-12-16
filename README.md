@@ -85,6 +85,7 @@ The runtime modules are dependency-free outside of Unreal. The editor modules on
 - **`FKzVectorAccumulator`** — running (optionally weighted) average of `FVector` with proper validity tracking and operator overloads (`+=`, implicit `FVector` conversion).
 - **`FKzQuatAccumulator`** — same idea for `FQuat`, robust against opposite-hemisphere quaternions through reference alignment.
 - **`Kz::Random`** — Box–Muller Gaussian sampling for floats and vectors, with optional `FRandomStream` overloads.
+- **`FKzFloatRange`** — a float between `Min` and `Max` (both 0 by default, so a new map entry starts as a fixed 0), with `GetRandom()` and a `FRandomStream` overload for deterministic picks. Its customization shows the two side by side in one row, and raising Min past Max pushes Max along (and the other way round).
 - **`UKzMathLibrary`** — Blueprint surface for all of the above plus quaternion-log / rotation-vector conversions and quat/rotator transform helpers.
 
 ### Geometry & Shapes
@@ -320,7 +321,7 @@ KzLib/
 │   │   │   ├── Kismet/             # KzAppLibrary, KzDatabaseLibrary, KzGeomLibrary,
 │   │   │   │                       # KzMathLibrary (+ .inl), KzRenderingLibrary,
 │   │   │   │                       # KzSystemLibrary (+ .inl)
-│   │   │   ├── Math/               # FKzMath, KzRandom, accumulators, geometry namespace, shapes
+│   │   │   ├── Math/               # FKzMath, KzRandom, KzFloatRange, accumulators, geometry namespace, shapes
 │   │   │   ├── Misc/               # KzEnumClassFlags, KzTransformSource
 │   │   │   ├── Serialization/      # KzSerializationLibrary
 │   │   │   └── Spatial/            # TOctree, TSpatialHashGrid (+ .inl)

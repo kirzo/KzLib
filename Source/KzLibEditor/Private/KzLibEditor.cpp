@@ -23,6 +23,9 @@
 #include "Containers/KzShuffleBag.h"
 #include "Customizations/KzShuffleBagCustomization.h"
 
+#include "Math/KzFloatRange.h"
+#include "Customizations/KzFloatRangeCustomization.h"
+
 #include "Core/KzDatabaseAsset.h"
 #include "Widgets/SKzDatabaseQueryTester.h"
 #include "Framework/Application/SlateApplication.h"
@@ -57,6 +60,7 @@ void FKzLibEditorModule::OnStartupModule()
 	RegisterPropertyLayout<FKzDatabaseItem, FKzDatabaseItemCustomization>();
 	RegisterPropertyLayout<FKzShuffleBag, FKzShuffleBagCustomization>();
 	RegisterPropertyLayout<FKzShuffleBagEntry, FKzShuffleBagEntryCustomization>();
+	RegisterPropertyLayout<FKzFloatRange, FKzFloatRangeCustomization>();
 	RegisterPropertyLayout<FKzComponentReference, FKzComponentReferenceCustomization>();
 	RegisterPropertyLayout<FKzComponentSocketReference, FKzComponentReferenceCustomization>();
 
