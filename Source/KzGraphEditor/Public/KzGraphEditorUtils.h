@@ -44,6 +44,9 @@ namespace KzGraphEditor
 	/** The graph asset an editor graph belongs to. */
 	KZGRAPHEDITOR_API UKzGraph* GetGraphAsset(const UEdGraph* Graph);
 
+	/** Opens the graph's editor framed and selected on the node with NodeGuid; without that node, only opens it. */
+	KZGRAPHEDITOR_API void OpenAtNode(UKzGraph* Graph, const FGuid& NodeGuid);
+
 	/** Sorts linked pins the way the graph orders links: by where their nodes sit across the flow. */
 	KZGRAPHEDITOR_API void SortByFlow(TArray<UEdGraphPin*>& Pins, EKzGraphFlow Flow);
 

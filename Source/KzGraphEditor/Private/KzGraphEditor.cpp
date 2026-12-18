@@ -3,6 +3,7 @@
 #include "KzGraphEditor.h"
 #include "EdGraph/EdGraphNode.h"
 #include "EdGraphUtilities.h"
+#include "Editor.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Framework/Commands/GenericCommands.h"
 #include "Framework/Commands/InputChord.h"
@@ -28,6 +29,7 @@
 #include "Framework/SlateDelegates.h"
 #include "SNodePanel.h"
 #include "Styling/AppStyle.h"
+#include "Subsystems/AssetEditorSubsystem.h"
 #include "ToolMenu.h"
 #include "ToolMenuSection.h"
 #include "UObject/Package.h"
@@ -918,6 +920,22 @@ void FKzGraphEditor::CreateComment()
 	if (const TSharedPtr<FEdGraphSchemaAction> Action = EdGraph->GetSchema()->GetCreateCommentAction())
 	{
 		Action->PerformAction(EdGraph, nullptr, GraphEditor->GetPasteLocation2f());
+	}
+}
+
+void KzGraphEditor::OpenAtNode(UKzGraph* Graph, const FGuid& NodeGuid)
+{
+	UAssetEditorSubsystem* Editors = GEditor ? GEditor->GetEditorSubsystem<UAssetEditorSubsystem>() : nullptr;
+	if (!Graph || !Editors || !Editors->OpenEditorForAsset(Graph) || !NodeGuid.IsValid() || !Graph->EdGraph)
+	{
+		return;
+	}
+
+	IAssetEditorInstance* Editor = Editors->FindEditorForAsset(Graph, true);
+	const TObjectPtr<UEdGraphNode>* Node = Graph->EdGraph->Nodes.FindByPredicate([&NodeGuid](const UEdGraphNode* Each) { return Each && Each->NodeGuid == NodeGuid; });
+	if (Editor && Editor->GetEditorName() == AppId && Node)
+	{
+		static_cast<FKzGraphEditor*>(Editor)->JumpToNode(*Node);
 	}
 }
 
