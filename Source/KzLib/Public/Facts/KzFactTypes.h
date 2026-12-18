@@ -14,7 +14,10 @@ enum class EKzFactSetMode : uint8
 	Add,
 
 	/** Each fact is left with its count; 0 removes it. */
-	Set
+	Set,
+
+	/** Each fact is raised to its count; none is lowered or removed. */
+	Raise
 };
 
 /** Several facts applied at once, such as the story state of a chapter. */

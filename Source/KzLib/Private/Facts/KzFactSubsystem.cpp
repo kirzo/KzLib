@@ -140,7 +140,13 @@ void UKzFactSubsystem::ApplyFactSet(const FKzFactSet& Set, const UObject* Instig
 {
 	for (const TPair<FGameplayTag, int32>& Pair : Set.Facts)
 	{
-		Change(Pair.Key, Set.Mode == EKzFactSetMode::Add ? GetFactCount(Pair.Key) + Pair.Value : Pair.Value, Instigator);
+		const int32 Count = GetFactCount(Pair.Key);
+		switch (Set.Mode)
+		{
+		case EKzFactSetMode::Add:   Change(Pair.Key, Count + Pair.Value, Instigator); break;
+		case EKzFactSetMode::Set:   Change(Pair.Key, Pair.Value, Instigator); break;
+		case EKzFactSetMode::Raise: Change(Pair.Key, FMath::Max(Count, Pair.Value), Instigator); break;
+		}
 	}
 }
 
