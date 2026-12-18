@@ -20,6 +20,9 @@ FKzLibEditorStyle::FKzLibEditorStyle()
 		Set(FName(*FString::Printf(TEXT("ClassThumbnail.%s"), *Class.ToString())), new FSlateVectorImageBrush(RootToContentDir(FString(TEXT("Icons/")) + File, TEXT(".svg")), FVector2D(64.0f, 64.0f)));
 	};
 
+	// Graph editor toolbar
+	Set("KzGraphEditor.Arrange", new FSlateVectorImageBrush(RootToContentDir(TEXT("Icons/Arrange"), TEXT(".svg")), FVector2D(20.0f, 20.0f)));
+
 	SetIcon("KzDatabaseAsset", TEXT("Database"));
 	SetThumbnail("KzDatabaseAsset", TEXT("DatabaseColor"));
 	SetIcon("KzDatabaseComponent", TEXT("Database"));

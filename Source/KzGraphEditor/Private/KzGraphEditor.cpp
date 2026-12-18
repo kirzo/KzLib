@@ -88,6 +88,7 @@ void FKzGraphEditorCommands::RegisterCommands()
 	UI_COMMAND(AutoCompile, "Auto Compile", "Compiles after every edit, once the mouse is let go. Applies to every graph, for you only.", EUserInterfaceActionType::ToggleButton, FInputChord());
 	UI_COMMAND(Find, "Find", "Searches the graph's nodes, pins and comments.", EUserInterfaceActionType::Button, FInputChord(EModifierKey::Control, EKeys::F));
 	UI_COMMAND(TogglePlay, "Play/Pause", "Plays or pauses the preview.", EUserInterfaceActionType::Button, FInputChord(EKeys::SpaceBar));
+	UI_COMMAND(Arrange, "Arrange", "Lays the nodes out in columns along the flow, following the links, with the branches apart.", EUserInterfaceActionType::Button, FInputChord());
 }
 
 void FKzGraphEditor::CreateEditor(const EToolkitMode::Type Mode, const TSharedPtr<IToolkitHost>& Host, const TArray<UObject*>& Objects)
@@ -277,6 +278,7 @@ void FKzGraphEditor::BindCommands()
 	Commands->MapAction(KzCommands.Compile, FExecuteAction::CreateSP(this, &FKzGraphEditor::Compile));
 	Commands->MapAction(KzCommands.AutoCompile, FExecuteAction::CreateSP(this, &FKzGraphEditor::ToggleAutoCompile), FCanExecuteAction(), FIsActionChecked::CreateSP(this, &FKzGraphEditor::IsAutoCompile));
 	Commands->MapAction(KzCommands.Find, FExecuteAction::CreateSP(this, &FKzGraphEditor::FindInGraph));
+	Commands->MapAction(KzCommands.Arrange, FExecuteAction::CreateSP(this, &FKzGraphEditor::ArrangeNodes));
 	Commands->MapAction(KzCommands.TogglePlay, FExecuteAction::CreateSPLambda(this, [this]() { Preview->TogglePlay(); }), FCanExecuteAction::CreateSPLambda(this, [this]() { return Preview && Preview->CanTogglePlay(); }));
 }
 
@@ -291,6 +293,10 @@ void FKzGraphEditor::FillToolbar(FToolBarBuilder& ToolbarBuilder)
 
 	ToolbarBuilder.BeginSection("Find");
 	ToolbarBuilder.AddToolBarButton(Commands.Find, NAME_None, TAttribute<FText>(), TAttribute<FText>(), FSlateIcon(FAppStyle::GetAppStyleSetName(), "Kismet.Tabs.FindResults"));
+	ToolbarBuilder.EndSection();
+
+	ToolbarBuilder.BeginSection("Arrange");
+	ToolbarBuilder.AddToolBarButton(Commands.Arrange, NAME_None, TAttribute<FText>(), TAttribute<FText>(), FSlateIcon(TEXT("KzLibEditorStyle"), TEXT("KzGraphEditor.Arrange")));
 	ToolbarBuilder.EndSection();
 }
 
@@ -611,6 +617,14 @@ void FKzGraphEditor::StraightenConnections()
 	if (GraphEditor.IsValid())
 	{
 		KzGraphEditor::StraightenConnections(*GraphEditor);
+	}
+}
+
+void FKzGraphEditor::ArrangeNodes()
+{
+	if (GraphEditor.IsValid())
+	{
+		KzGraphEditor::ArrangeNodes(*GraphEditor);
 	}
 }
 

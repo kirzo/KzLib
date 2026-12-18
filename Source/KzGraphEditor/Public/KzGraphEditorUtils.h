@@ -55,4 +55,10 @@ namespace KzGraphEditor
 
 	/** Down a vertical flow, moves the nodes linked to Pin, or only the one OnlyTo is on, until their pins line up with it. */
 	KZGRAPHEDITOR_API void StraightenPinConnections(SGraphEditor& Editor, UEdGraphPin& Pin, UEdGraphPin* OnlyTo = nullptr);
+
+	/**
+	 * Lays every node but the comments out in columns along the flow, each a step past the furthest node linking to it, and orders
+	 * each column so links cross as little as they can. Links that close a loop are left out of the order.
+	 */
+	KZGRAPHEDITOR_API void ArrangeNodes(SGraphEditor& Editor);
 }

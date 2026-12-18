@@ -32,6 +32,7 @@ public:
 	TSharedPtr<FUICommandInfo> AutoCompile;
 	TSharedPtr<FUICommandInfo> Find;
 	TSharedPtr<FUICommandInfo> TogglePlay;
+	TSharedPtr<FUICommandInfo> Arrange;
 };
 
 /**
@@ -112,6 +113,8 @@ private:
 
 	/** Q: lines linked pins up along the graph's flow. */
 	void StraightenConnections();
+
+	void ArrangeNodes();
 
 	/** Keys the engine's graph editor would take for its own versions, answered here first. */
 	FReply OnGraphPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& KeyEvent);
