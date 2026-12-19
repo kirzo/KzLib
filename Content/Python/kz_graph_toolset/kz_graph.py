@@ -8,7 +8,7 @@ class KzGraphToolset(unreal.ToolsetDefinition):
     """Read and build Kz graph assets (combo graphs and the rest of UKzGraph) through UKzGraphEditingLibrary.
 
     Pins are named by their node and their name: get_pin_names lists them. Edits follow the same rules as
-    the mouse and each one is an undo step; a refused edit returns None or False and logs why.
+    the mouse and each one is an undo step; a refused edit fails with the reason.
     Saving the asset compiles it.
     """
 
@@ -53,7 +53,7 @@ class KzGraphToolset(unreal.ToolsetDefinition):
         """Replaces the node's contents with text in the format get_node_data returns."""
         value = node.get_editor_property('node')
         if not value.import_text(data):
-            return False
+            raise RuntimeError('The text does not read as the node\'s contents: get_node_data shows the format.')
         node.set_editor_property('node', value)
         return True
 

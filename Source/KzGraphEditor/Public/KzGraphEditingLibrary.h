@@ -13,7 +13,7 @@ class UKzGraph;
 /**
  * Builds and reads graph assets from Python or Editor Utility Blueprints, through the graph's schema, so the same rules hold as with the mouse.
  * Pins are named by their node and their name. Each call is an undo step of its own; a transaction around several undoes them as one.
- * A refused edit returns null or false and logs why.
+ * A refused edit returns null or false and raises a script error saying why, which Python raises as an exception.
  */
 UCLASS()
 class KZGRAPHEDITOR_API UKzGraphEditingLibrary : public UBlueprintFunctionLibrary
