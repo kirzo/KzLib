@@ -2,6 +2,7 @@
 
 #include "Facts/KzFactSubsystem.h"
 #include "Actors/KzWorldSettings.h"
+#include "Facts/KzEditorFacts.h"
 #include "Facts/KzFactSettings.h"
 
 #include "AssetRegistry/IAssetRegistry.h"
@@ -22,6 +23,10 @@ namespace
 		if (!Instigator)
 		{
 			return TEXT("none");
+		}
+		if (Instigator->HasAnyFlags(RF_ClassDefaultObject))
+		{
+			return Instigator->GetClass()->GetName();
 		}
 #if WITH_EDITOR
 		if (const AActor* Actor = Cast<AActor>(Instigator))
@@ -263,6 +268,17 @@ void UKzFactSubsystem::HandleActorsInitialized(const FActorsInitializedParams& P
 	FKzFactSet MapFacts;
 	MapFacts.Mode = EKzFactSetMode::Raise;
 	MapFacts.Facts = WorldSettings ? WorldSettings->Facts : TMap<FGameplayTag, int32>();
+
+#if WITH_EDITOR
+	FKzFactSet OwnFacts;
+	OwnFacts.Mode = EKzFactSetMode::Raise;
+	OwnFacts.Facts = UKzEditorFacts::Get()->GetActive();
+	for (const TPair<FGameplayTag, int32>& Pair : OwnFacts.Facts)
+	{
+		MapFacts.Facts.Remove(Pair.Key);
+	}
+	ApplyFactSet(OwnFacts, UKzEditorFacts::Get());
+#endif
 
 	ApplyFactSet(MapFacts, WorldSettings);
 }

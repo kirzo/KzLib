@@ -41,6 +41,7 @@
 #include "ComponentVisualizers/KzActorGroupVisualizer.h"
 
 #include "Facts/KzFactTypes.h"
+#include "Facts/KzFactToolbar.h"
 
 #include "MetaData/KzMetaDataCustomizations.h"
 
@@ -108,10 +109,12 @@ void FKzLibEditorModule::OnStartupModule()
 		.SetIcon(FSlateIcon(FKzLibEditorStyle::Get().GetStyleSetName(), "ClassIcon.KzDatabaseAsset"));
 
 	KzMetaData::Register();
+	KzFactToolbar::Register();
 }
 
 void FKzLibEditorModule::OnShutdownModule()
 {
+	KzFactToolbar::Unregister();
 	KzMetaData::Unregister();
 
 	if (FSlateApplication::IsInitialized())

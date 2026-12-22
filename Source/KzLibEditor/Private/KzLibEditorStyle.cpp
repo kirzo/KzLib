@@ -58,6 +58,11 @@ FKzLibEditorStyle::FKzLibEditorStyle()
 	SetIcon("KzFactPreset", TEXT("Facts"));
 	SetThumbnail("KzFactPreset", TEXT("FactsColor"));
 
+	// Facts button of the level editor toolbar
+	const FLinearColor FactColor(FColor::FromHex("#5FC4C6"));
+	Set("KzFacts.Color", FactColor);
+	Set("KzFacts.Badge", new FSlateRoundedBoxBrush(FactColor, 7.0f));
+
 	Set("Kz.CardBorder", new FSlateRoundedBoxBrush(
 		FStyleColors::Header, CoreStyleConstants::InputFocusRadius,
 		OutlineColor, CoreStyleConstants::InputFocusThickness));

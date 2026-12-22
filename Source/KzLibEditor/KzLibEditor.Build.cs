@@ -29,6 +29,7 @@ public class KzLibEditor : ModuleRules
 				"GraphEditor",
 				"KismetWidgets",
 				"ToolWidgets",
+				"ToolMenus",
 				"ApplicationCore",
 				"EditorWidgets",
 				"DataValidation",

@@ -111,7 +111,7 @@ private:
 	/** Removes the facts of Scope, without telling anyone. Transient facts are of no scope. */
 	void Clear(EKzSaveScope Scope);
 
-	/** A map is about to begin: raises the facts of its World Settings. */
+	/** A map is about to begin: raises the facts of its World Settings and, in the editor, the developer's own, which win over them. */
 	void HandleActorsInitialized(const FActorsInitializedParams& Params);
 
 	/** The game's world goes: its transient facts go with it, without telling anyone, since whoever set them is going too. */
