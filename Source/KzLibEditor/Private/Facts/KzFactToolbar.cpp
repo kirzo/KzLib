@@ -6,18 +6,20 @@
 #include "Editor.h"
 #include "Engine/World.h"
 #include "Facts/KzEditorFacts.h"
-#include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "KzLibEditorStyle.h"
-#include "SGameplayTagCombo.h"
+#include "SGameplayTagPicker.h"
 #include "Styling/AppStyle.h"
+#include "Styling/StarshipCoreStyle.h"
+#include "Styling/StyleColors.h"
 #include "ToolMenus.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SCheckBox.h"
+#include "Widgets/Input/SComboButton.h"
 #include "Widgets/Input/SNumericEntryBox.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
-#include "Widgets/Layout/SSeparator.h"
+#include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SCompoundWidget.h"
 #include "Widgets/SOverlay.h"
@@ -25,7 +27,7 @@
 
 #define LOCTEXT_NAMESPACE "KzFactToolbar"
 
-/** The developer's own facts, to edit, and those of the open map, to look at. */
+/** The developer's own facts, to edit, and those the open map gives, to change with one of their own. */
 class SKzFactList : public SCompoundWidget
 {
 public:
@@ -36,283 +38,479 @@ public:
 	{
 		ChildSlot
 		[
-			SNew(SBox)
-			.WidthOverride(430.0f)
-			.Padding(10.0f, 6.0f)
+			SNew(SBorder)
+			.BorderImage(FKzLibEditorStyle::Get().GetBrush("KzFacts.Menu"))
+			.Padding(10.0f, 9.0f, 10.0f, 10.0f)
 			[
-				SNew(SVerticalBox)
+				SNew(SBox)
+				.WidthOverride(410.0f)
+				.MaxDesiredHeight(560.0f)
+				[
+					SNew(SVerticalBox)
 
-				+ SVerticalBox::Slot()
+					+ SVerticalBox::Slot()
+					.AutoHeight()
+					.Padding(0.0f, 0.0f, 0.0f, 7.0f)
+					[
+						MakeHeader()
+					]
+
+					+ SVerticalBox::Slot()
+					[
+						SNew(SScrollBox)
+
+						+ SScrollBox::Slot()
+						[
+							SAssignNew(OwnCards, SVerticalBox)
+							.IsEnabled_Static(&SKzFactList::IsOn)
+						]
+
+						+ SScrollBox::Slot()
+						[
+							SNew(SBox)
+							.HeightOverride(30.0f)
+							[
+								MakeAddButton()
+							]
+						]
+
+						+ SScrollBox::Slot()
+						[
+							SAssignNew(MapCards, SVerticalBox)
+						]
+					]
+				]
+			]
+		];
+
+		Refresh();
+	}
+
+private:
+	TSharedPtr<SVerticalBox> OwnCards;
+	TSharedPtr<SVerticalBox> MapCards;
+	TSharedPtr<SComboButton> AddButton;
+
+	static bool IsOn()
+	{
+		return UKzEditorFacts::Get()->bEnabled;
+	}
+
+	static FKzEditorFact FindOwn(FGameplayTag FactTag)
+	{
+		return UKzEditorFacts::Get()->Facts.FindRef(FactTag);
+	}
+
+	static void EditOwn(FGameplayTag FactTag, TFunctionRef<void(FKzEditorFact&)> Edit)
+	{
+		if (FKzEditorFact* Fact = UKzEditorFacts::Get()->Facts.Find(FactTag))
+		{
+			Edit(*Fact);
+			UKzEditorFacts::Get()->SaveConfig();
+		}
+	}
+
+	static void AddToCount(FGameplayTag FactTag, int32 Delta)
+	{
+		EditOwn(FactTag, [Delta](FKzEditorFact& Fact) { Fact.Count = FMath::Max(Fact.Count + Delta, 0); });
+	}
+
+	void AddOwn(FGameplayTag FactTag, int32 Count)
+	{
+		UKzEditorFacts* Own = UKzEditorFacts::Get();
+		if (FactTag.IsValid() && !Own->Facts.Contains(FactTag))
+		{
+			Own->Facts.Add(FactTag).Count = Count;
+			Own->SaveConfig();
+			Refresh();
+		}
+	}
+
+	void RemoveOwn(FGameplayTag FactTag)
+	{
+		// Filled again so that the others keep their order
+		UKzEditorFacts* Own = UKzEditorFacts::Get();
+		const TMap<FGameplayTag, FKzEditorFact> Old = MoveTemp(Own->Facts);
+		Own->Facts.Reset();
+		for (const TPair<FGameplayTag, FKzEditorFact>& Pair : Old)
+		{
+			if (Pair.Key != FactTag)
+			{
+				Own->Facts.Add(Pair.Key, Pair.Value);
+			}
+		}
+		Own->SaveConfig();
+		Refresh();
+	}
+
+	void Refresh()
+	{
+		const UWorld* World = GEditor->GetEditorWorldContext().World();
+		const AKzWorldSettings* WorldSettings = World ? Cast<AKzWorldSettings>(World->GetWorldSettings()) : nullptr;
+		const TMap<FGameplayTag, int32> MapFacts = WorldSettings ? WorldSettings->Facts : TMap<FGameplayTag, int32>();
+		const FText MapName = FText::FromString(World ? World->GetMapName() : FString());
+
+		OwnCards->ClearChildren();
+		for (const TPair<FGameplayTag, FKzEditorFact>& Pair : UKzEditorFacts::Get()->Facts)
+		{
+			const int32* MapCount = MapFacts.Find(Pair.Key);
+			OwnCards->AddSlot()
+			.AutoHeight()
+			.Padding(0.0f, 0.0f, 0.0f, 5.0f)
+			[
+				MakeOwnCard(Pair.Key, MapCount ? FText::Format(LOCTEXT("MapCount", "{0}: {1}"), MapName, FText::AsNumber(*MapCount)) : FText::GetEmpty())
+			];
+		}
+
+		MapCards->ClearChildren();
+		for (const TPair<FGameplayTag, int32>& Pair : MapFacts)
+		{
+			if (UKzEditorFacts::Get()->Facts.Contains(Pair.Key))
+			{
+				continue;
+			}
+			if (MapCards->NumSlots() == 0)
+			{
+				MapCards->AddSlot()
 				.AutoHeight()
-				.Padding(0.0f, 0.0f, 0.0f, 4.0f)
+				.Padding(0.0f, 10.0f, 0.0f, 0.0f)
+				[
+					SNew(STextBlock)
+					.Text(FText::Format(LOCTEXT("MapHeader", "From {0}"), MapName))
+					.ColorAndOpacity(FSlateColor::UseSubduedForeground())
+				];
+			}
+			MapCards->AddSlot()
+			.AutoHeight()
+			.Padding(0.0f, 5.0f, 0.0f, 0.0f)
+			[
+				MakeMapCard(Pair.Key, Pair.Value)
+			];
+		}
+	}
+
+	static TSharedRef<SWidget> MakeHeader()
+	{
+		return SNew(SHorizontalBox)
+
+			+ SHorizontalBox::Slot()
+			.VAlign(VAlign_Center)
+			[
+				SNew(STextBlock)
+				.Text(LOCTEXT("OwnHeader", "My Facts"))
+				.Font(FStyleFonts::Get().NormalBold)
+				.ColorAndOpacity(FStyleColors::White)
+			]
+
+			+ SHorizontalBox::Slot()
+			.AutoWidth()
+			.VAlign(VAlign_Center)
+			[
+				SNew(SCheckBox)
+				.Style(&FKzLibEditorStyle::Get().GetWidgetStyle<FCheckBoxStyle>("KzFacts.Switch"))
+				.ToolTipText(LOCTEXT("AllTooltip", "Turns all your facts on or off at once."))
+				.IsChecked_Lambda([]() { return IsOn() ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; })
+				.OnCheckStateChanged_Lambda([](ECheckBoxState State)
+				{
+					UKzEditorFacts::Get()->bEnabled = State == ECheckBoxState::Checked;
+					UKzEditorFacts::Get()->SaveConfig();
+				})
+			];
+	}
+
+	TSharedRef<SWidget> MakeAddButton()
+	{
+		return SAssignNew(AddButton, SComboButton)
+			.ButtonStyle(&FKzLibEditorStyle::Get().GetWidgetStyle<FButtonStyle>("KzFacts.Add"))
+			.HasDownArrow(false)
+			.ContentPadding(0.0f)
+			.HAlign(HAlign_Center)
+			.VAlign(VAlign_Center)
+			.IsEnabled_Static(&SKzFactList::IsOn)
+			.OnGetMenuContent(this, &SKzFactList::MakePicker)
+			.ButtonContent()
+			[
+				SNew(SHorizontalBox)
+
+				+ SHorizontalBox::Slot()
+				.AutoWidth()
+				.VAlign(VAlign_Center)
+				.Padding(0.0f, 0.0f, 6.0f, 0.0f)
+				[
+					SNew(SImage)
+					.Image(FAppStyle::GetBrush("Icons.PlusCircle"))
+					.ColorAndOpacity(FSlateColor::UseForeground())
+				]
+
+				+ SHorizontalBox::Slot()
+				.AutoWidth()
+				.VAlign(VAlign_Center)
+				[
+					SNew(STextBlock)
+					.Text(LOCTEXT("AddFact", "Add Fact"))
+				]
+			];
+	}
+
+	TSharedRef<SWidget> MakePicker()
+	{
+		const TSharedRef<SGameplayTagPicker> Picker = SNew(SGameplayTagPicker)
+			.ShowMenuItems(true)
+			.MultiSelect(false)
+			.MaxHeight(350.0f)
+			.TagContainers({ FGameplayTagContainer() })
+			.OnTagChanged_Lambda([this](const TArray<FGameplayTagContainer>& Picked)
+			{
+				AddOwn(Picked.IsEmpty() ? FGameplayTag() : Picked[0].First(), 1);
+				AddButton->SetIsOpen(false);
+			});
+		AddButton->SetMenuContentWidgetToFocus(Picker->GetWidgetToFocusOnOpen());
+		return Picker;
+	}
+
+	/** The last part of the tag, with the rest of it below. */
+	static TSharedRef<SWidget> MakeName(FGameplayTag FactTag)
+	{
+		FString Path;
+		FString Leaf = FactTag.ToString();
+		FactTag.ToString().Split(TEXT("."), &Path, &Leaf, ESearchCase::CaseSensitive, ESearchDir::FromEnd);
+
+		return SNew(SVerticalBox)
+
+			+ SVerticalBox::Slot()
+			.AutoHeight()
+			[
+				SNew(STextBlock)
+				.Text(FText::FromString(Leaf))
+				.Font(FStyleFonts::Get().NormalBold)
+				.ColorAndOpacity(FStyleColors::White)
+				.OverflowPolicy(ETextOverflowPolicy::Ellipsis)
+			]
+
+			+ SVerticalBox::Slot()
+			.AutoHeight()
+			[
+				SNew(STextBlock)
+				.Text(FText::FromString(Path))
+				.Font(FStyleFonts::Get().Small)
+				.ColorAndOpacity(FSlateColor::UseSubduedForeground())
+				.OverflowPolicy(ETextOverflowPolicy::Ellipsis)
+				.Visibility(Path.IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible)
+			];
+	}
+
+	TSharedRef<SWidget> MakeOwnCard(FGameplayTag FactTag, const FText& MapCount)
+	{
+		return SNew(SBox)
+			.HeightOverride(42.0f)
+			[
+				SNew(SBorder)
+				.BorderImage(FKzLibEditorStyle::Get().GetBrush("KzFacts.Card"))
+				.Padding(0.0f, 0.0f, 8.0f, 0.0f)
 				[
 					SNew(SHorizontalBox)
-					.ToolTipText(LOCTEXT("AllTooltip", "Turns all your facts on or off at once."))
+
+					+ SHorizontalBox::Slot()
+					[
+						MakeOwnSwitch(FactTag)
+					]
 
 					+ SHorizontalBox::Slot()
 					.AutoWidth()
-					.Padding(0.0f, 0.0f, 8.0f, 0.0f)
+					.VAlign(VAlign_Center)
+					.Padding(8.0f, 0.0f)
 					[
-						SNew(SCheckBox)
-						.IsChecked_Lambda([]() { return UKzEditorFacts::Get()->bEnabled ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; })
-						.OnCheckStateChanged_Lambda([](ECheckBoxState State)
+						SNew(STextBlock)
+						.Text(MapCount)
+						.ToolTipText(LOCTEXT("MapCountTooltip", "The count the map gives, which yours takes the place of."))
+						.ColorAndOpacity(FSlateColor::UseSubduedForeground())
+					]
+
+					+ SHorizontalBox::Slot()
+					.AutoWidth()
+					.VAlign(VAlign_Center)
+					[
+						MakeStepper(FactTag)
+					]
+
+					+ SHorizontalBox::Slot()
+					.AutoWidth()
+					.VAlign(VAlign_Center)
+					.Padding(6.0f, 0.0f, 0.0f, 0.0f)
+					[
+						SNew(SButton)
+						.ButtonStyle(FAppStyle::Get(), "SimpleButton")
+						.ToolTipText(LOCTEXT("RemoveTooltip", "Removes this fact from the list."))
+						.OnClicked_Lambda([this, FactTag]()
 						{
-							UKzEditorFacts::Get()->bEnabled = State == ECheckBoxState::Checked;
-							UKzEditorFacts::Get()->SaveConfig();
+							RemoveOwn(FactTag);
+							return FReply::Handled();
 						})
+						[
+							SNew(SImage)
+							.Image(FAppStyle::GetBrush("Icons.Delete"))
+							.ColorAndOpacity(FSlateColor::UseForeground())
+						]
+					]
+				]
+			];
+	}
+
+	/** The stripe and the name of a card: a click turns the fact on or off. */
+	static TSharedRef<SWidget> MakeOwnSwitch(FGameplayTag FactTag)
+	{
+		return SNew(SButton)
+			.ButtonStyle(FAppStyle::Get(), "NoBorder")
+			.ContentPadding(0.0f)
+			.Cursor(EMouseCursor::Hand)
+			.ToolTipText(FText::Format(LOCTEXT("SwitchTooltip", "{0}\nClick to turn it on or off. Off, it stays in the list without being applied."), FText::FromString(FactTag.ToString())))
+			.OnClicked_Lambda([FactTag]()
+			{
+				EditOwn(FactTag, [](FKzEditorFact& Fact) { Fact.bEnabled = !Fact.bEnabled; });
+				return FReply::Handled();
+			})
+			[
+				SNew(SHorizontalBox)
+
+				+ SHorizontalBox::Slot()
+				.AutoWidth()
+				[
+					SNew(SBox)
+					.WidthOverride(4.0f)
+					[
+						SNew(SImage)
+						.Image(FKzLibEditorStyle::Get().GetBrush("KzFacts.CardStripe"))
+						.ColorAndOpacity_Lambda([FactTag]() { return FindOwn(FactTag).bEnabled ? FSlateColor(FKzLibEditorStyle::Get().GetColor("KzFacts.Color")) : FSlateColor(FStyleColors::Hover); })
+					]
+				]
+
+				+ SHorizontalBox::Slot()
+				.VAlign(VAlign_Center)
+				.Padding(10.0f, 0.0f, 0.0f, 0.0f)
+				[
+					SNew(SBorder)
+					.BorderImage(FAppStyle::GetNoBrush())
+					.Padding(0.0f)
+					.ColorAndOpacity_Lambda([FactTag]() { return FLinearColor(1.0f, 1.0f, 1.0f, FindOwn(FactTag).bEnabled ? 1.0f : 0.42f); })
+					[
+						MakeName(FactTag)
+					]
+				]
+			];
+	}
+
+	static TSharedRef<SWidget> MakeStepper(FGameplayTag FactTag)
+	{
+		const auto MakeStep = [FactTag](const FName Icon, int32 Delta)
+		{
+			return SNew(SButton)
+				.ButtonStyle(FAppStyle::Get(), "SimpleButton")
+				.ContentPadding(FMargin(3.0f, 2.0f))
+				.OnClicked_Lambda([FactTag, Delta]()
+				{
+					AddToCount(FactTag, Delta);
+					return FReply::Handled();
+				})
+				[
+					SNew(SImage)
+					.Image(FAppStyle::GetBrush(Icon))
+					.DesiredSizeOverride(FVector2D(10.0f, 10.0f))
+					.ColorAndOpacity(FSlateColor::UseForeground())
+				];
+		};
+
+		return SNew(SBorder)
+			.BorderImage(FKzLibEditorStyle::Get().GetBrush("KzFacts.Stepper"))
+			.Padding(1.0f)
+			.IsEnabled_Lambda([FactTag]() { return FindOwn(FactTag).bEnabled; })
+			[
+				SNew(SHorizontalBox)
+
+				+ SHorizontalBox::Slot()
+				.AutoWidth()
+				.VAlign(VAlign_Center)
+				[
+					MakeStep("Icons.Minus", -1)
+				]
+
+				+ SHorizontalBox::Slot()
+				.AutoWidth()
+				.VAlign(VAlign_Center)
+				[
+					SNew(SNumericEntryBox<int32>)
+					.EditableTextBoxStyle(&FKzLibEditorStyle::Get().GetWidgetStyle<FEditableTextBoxStyle>("KzFacts.Count"))
+					.Justification(ETextJustify::Center)
+					.MinDesiredValueWidth(22.0f)
+					.ToolTipText(LOCTEXT("CountTooltip", "The count the fact is raised to. 0 leaves out one the map gives."))
+					.Value_Lambda([FactTag]() { return TOptional<int32>(FindOwn(FactTag).Count); })
+					.OnValueChanged_Lambda([FactTag](int32 Count)
+					{
+						EditOwn(FactTag, [Count](FKzEditorFact& Fact) { Fact.Count = FMath::Max(Count, 0); });
+					})
+				]
+
+				+ SHorizontalBox::Slot()
+				.AutoWidth()
+				.VAlign(VAlign_Center)
+				[
+					MakeStep("Icons.Plus", 1)
+				]
+			];
+	}
+
+	TSharedRef<SWidget> MakeMapCard(FGameplayTag FactTag, int32 Count)
+	{
+		return SNew(SBox)
+			.HeightOverride(42.0f)
+			[
+				SNew(SBorder)
+				.BorderImage(FKzLibEditorStyle::Get().GetBrush("KzFacts.MapCard"))
+				.Padding(10.0f, 0.0f)
+				.VAlign(VAlign_Center)
+				[
+					SNew(SHorizontalBox)
+
+					+ SHorizontalBox::Slot()
+					.AutoWidth()
+					.VAlign(VAlign_Center)
+					.Padding(0.0f, 0.0f, 10.0f, 0.0f)
+					[
+						SNew(SImage)
+						.Image(FAppStyle::GetBrush("Icons.Level"))
+						.ColorAndOpacity(FSlateColor::UseSubduedForeground())
 					]
 
 					+ SHorizontalBox::Slot()
 					.VAlign(VAlign_Center)
 					[
-						MakeHeader(LOCTEXT("OwnHeader", "MY FACTS"))
+						MakeName(FactTag)
 					]
-				]
 
-				+ SVerticalBox::Slot()
-				.AutoHeight()
-				[
-					SAssignNew(RowBox, SVerticalBox)
-					.IsEnabled_Lambda([]() { return UKzEditorFacts::Get()->bEnabled; })
-				]
-
-				+ SVerticalBox::Slot()
-				.AutoHeight()
-				.HAlign(HAlign_Left)
-				[
-					SNew(SButton)
-					.ButtonStyle(FAppStyle::Get(), "SimpleButton")
-					.ContentPadding(FMargin(0.0f, 4.0f))
-					.IsEnabled_Lambda([]() { return UKzEditorFacts::Get()->bEnabled; })
-					.OnClicked_Lambda([this]()
-					{
-						AddRow(FGameplayTag(), FKzEditorFact());
-						return FReply::Handled();
-					})
+					+ SHorizontalBox::Slot()
+					.AutoWidth()
+					.VAlign(VAlign_Center)
+					.Padding(10.0f, 0.0f)
 					[
 						SNew(STextBlock)
-						.Text(LOCTEXT("AddFact", "+ Add Fact"))
+						.Text(FText::AsNumber(Count))
+					]
+
+					+ SHorizontalBox::Slot()
+					.AutoWidth()
+					.VAlign(VAlign_Center)
+					[
+						SNew(SButton)
+						.Text(LOCTEXT("Change", "Change"))
+						.ToolTipText(LOCTEXT("ChangeTooltip", "Adds this fact to yours, to give it another count. The map stays as it is."))
+						.IsEnabled_Static(&SKzFactList::IsOn)
+						.OnClicked_Lambda([this, FactTag, Count]()
+						{
+							AddOwn(FactTag, Count);
+							return FReply::Handled();
+						})
 					]
 				]
-
-				+ SVerticalBox::Slot()
-				.AutoHeight()
-				.Padding(0.0f, 4.0f, 0.0f, 8.0f)
-				[
-					SNew(SSeparator)
-				]
-
-				+ SVerticalBox::Slot()
-				.AutoHeight()
-				[
-					MakeMapFacts()
-				]
-			]
-		];
-
-		for (const TPair<FGameplayTag, FKzEditorFact>& Pair : UKzEditorFacts::Get()->Facts)
-		{
-			AddRow(Pair.Key, Pair.Value);
-		}
-	}
-
-private:
-	/** A fact as edited: without a tag until one is picked. */
-	struct FRow
-	{
-		FGameplayTag Tag;
-		FKzEditorFact Fact;
-	};
-
-	/** In the order of RowBox. */
-	TArray<TSharedRef<FRow>> Rows;
-	TSharedPtr<SVerticalBox> RowBox;
-
-	static TSharedRef<SWidget> MakeHeader(const FText& Text)
-	{
-		return SNew(STextBlock)
-			.Text(Text)
-			.TextStyle(FAppStyle::Get(), "SmallText.Subdued");
-	}
-
-	void AddRow(FGameplayTag FactTag, const FKzEditorFact& Fact)
-	{
-		const TSharedRef<FRow> Row = MakeShared<FRow>(FRow{ FactTag, Fact });
-		Rows.Add(Row);
-
-		RowBox->AddSlot()
-		.AutoHeight()
-		.Padding(0.0f, 2.0f)
-		[
-			SNew(SHorizontalBox)
-
-			+ SHorizontalBox::Slot()
-			.AutoWidth()
-			.VAlign(VAlign_Center)
-			.Padding(0.0f, 0.0f, 8.0f, 0.0f)
-			[
-				SNew(SCheckBox)
-				.ToolTipText(LOCTEXT("EnabledTooltip", "Whether this fact is applied. Off, it stays in the list."))
-				.IsChecked_Lambda([Row]() { return Row->Fact.bEnabled ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; })
-				.OnCheckStateChanged_Lambda([this, Row](ECheckBoxState State)
-				{
-					Row->Fact.bEnabled = State == ECheckBoxState::Checked;
-					Save();
-				})
-			]
-
-			+ SHorizontalBox::Slot()
-			.VAlign(VAlign_Center)
-			.Padding(0.0f, 0.0f, 8.0f, 0.0f)
-			[
-				SNew(SGameplayTagCombo)
-				.IsEnabled_Lambda([Row]() { return Row->Fact.bEnabled; })
-				.Tag_Lambda([Row]() { return Row->Tag; })
-				.OnTagChanged_Lambda([this, Row](const FGameplayTag NewTag) { SetRowTag(Row, NewTag); })
-			]
-
-			+ SHorizontalBox::Slot()
-			.AutoWidth()
-			.VAlign(VAlign_Center)
-			[
-				SNew(SBox)
-				.WidthOverride(56.0f)
-				[
-					SNew(SNumericEntryBox<int32>)
-					.IsEnabled_Lambda([Row]() { return Row->Fact.bEnabled; })
-					.ToolTipText(LOCTEXT("CountTooltip", "The count the fact is raised to. 0 leaves out one the map gives."))
-					.Value_Lambda([Row]() { return TOptional<int32>(Row->Fact.Count); })
-					.OnValueChanged_Lambda([this, Row](int32 Count)
-					{
-						Row->Fact.Count = FMath::Max(Count, 0);
-						Save();
-					})
-				]
-			]
-
-			+ SHorizontalBox::Slot()
-			.AutoWidth()
-			.VAlign(VAlign_Center)
-			.Padding(4.0f, 0.0f, 0.0f, 0.0f)
-			[
-				SNew(SButton)
-				.ButtonStyle(FAppStyle::Get(), "SimpleButton")
-				.ToolTipText(LOCTEXT("RemoveTooltip", "Removes this fact from the list."))
-				.OnClicked_Lambda([this, Row]()
-				{
-					RemoveRow(Row);
-					Save();
-					return FReply::Handled();
-				})
-				[
-					SNew(SImage)
-					.Image(FAppStyle::GetBrush("Icons.Delete"))
-					.ColorAndOpacity(FSlateColor::UseForeground())
-				]
-			]
-		];
-	}
-
-	void RemoveRow(const TSharedRef<FRow>& Row)
-	{
-		const int32 Index = Rows.Find(Row);
-		if (Index != INDEX_NONE)
-		{
-			Rows.RemoveAt(Index);
-			RowBox->RemoveSlot(RowBox->GetChildren()->GetChildAt(Index));
-		}
-	}
-
-	void SetRowTag(const TSharedRef<FRow>& Row, FGameplayTag FactTag)
-	{
-		// A fact is in the list once: the row it is picked in takes the place of the other.
-		const TSharedRef<FRow>* Other = FactTag.IsValid() ? Rows.FindByPredicate([&Row, FactTag](const TSharedRef<FRow>& It) { return It != Row && It->Tag == FactTag; }) : nullptr;
-		if (Other)
-		{
-			RemoveRow(TSharedRef<FRow>(*Other));
-		}
-		Row->Tag = FactTag;
-		Save();
-	}
-
-	void Save() const
-	{
-		UKzEditorFacts* Own = UKzEditorFacts::Get();
-		Own->Facts.Reset();
-		for (const TSharedRef<FRow>& Row : Rows)
-		{
-			if (Row->Tag.IsValid())
-			{
-				Own->Facts.Add(Row->Tag, Row->Fact);
-			}
-		}
-		Own->SaveConfig();
-	}
-
-	static TSharedRef<SWidget> MakeMapFacts()
-	{
-		const UWorld* World = GEditor->GetEditorWorldContext().World();
-		const AKzWorldSettings* WorldSettings = World ? Cast<AKzWorldSettings>(World->GetWorldSettings()) : nullptr;
-
-		TSharedRef<SVerticalBox> Box = SNew(SVerticalBox)
-			+ SVerticalBox::Slot()
-			.AutoHeight()
-			.Padding(0.0f, 0.0f, 0.0f, 4.0f)
-			[
-				MakeHeader(FText::Format(LOCTEXT("MapHeader", "FROM THIS LEVEL \u00B7 {0}"), FText::FromString(World ? World->GetMapName() : FString())))
 			];
-
-		if (!WorldSettings || WorldSettings->Facts.IsEmpty())
-		{
-			Box->AddSlot()
-			.AutoHeight()
-			[
-				SNew(STextBlock)
-				.Text(LOCTEXT("NoMapFacts", "None"))
-				.ColorAndOpacity(FSlateColor::UseSubduedForeground())
-			];
-			return Box;
-		}
-
-		for (const TPair<FGameplayTag, int32>& Pair : WorldSettings->Facts)
-		{
-			const FGameplayTag FactTag = Pair.Key;
-			const auto FindOwn = [FactTag]()
-			{
-				const TMap<FGameplayTag, int32> Active = UKzEditorFacts::Get()->GetActive();
-				const int32* Count = Active.Find(FactTag);
-				return Count ? TOptional<int32>(*Count) : TOptional<int32>();
-			};
-
-			Box->AddSlot()
-			.AutoHeight()
-			.Padding(0.0f, 2.0f)
-			[
-				SNew(SHorizontalBox)
-
-				+ SHorizontalBox::Slot()
-				.HAlign(HAlign_Left)
-				[
-					SNew(STextBlock)
-					.Text(FText::Format(LOCTEXT("MapFact", "{0} = {1}"), FText::FromString(FactTag.ToString()), FText::AsNumber(Pair.Value)))
-					.StrikeBrush_Lambda([FindOwn]() { return FindOwn().IsSet() ? FAppStyle::GetBrush("DefaultTextUnderline") : FAppStyle::GetNoBrush(); })
-					.ColorAndOpacity_Lambda([FindOwn]() { return FindOwn().IsSet() ? FSlateColor::UseSubduedForeground() : FSlateColor::UseForeground(); })
-				]
-
-				+ SHorizontalBox::Slot()
-				.AutoWidth()
-				[
-					SNew(STextBlock)
-					.Text_Lambda([FindOwn]()
-					{
-						const TOptional<int32> Count = FindOwn();
-						return Count.IsSet() ? FText::Format(LOCTEXT("OwnWins", "yours: {0}"), FText::AsNumber(Count.GetValue())) : FText::GetEmpty();
-					})
-					.ColorAndOpacity(FKzLibEditorStyle::Get().GetColor("KzFacts.Color"))
-				]
-			];
-		}
-		return Box;
 	}
 };
 
@@ -369,9 +567,7 @@ namespace KzFactToolbarPrivate
 
 	TSharedRef<SWidget> MakeMenu()
 	{
-		FMenuBuilder MenuBuilder(false, nullptr, nullptr, false, &FCoreStyle::Get(), false);
-		MenuBuilder.AddWidget(SNew(SKzFactList), FText::GetEmpty(), true, false);
-		return MenuBuilder.MakeWidget();
+		return SNew(SKzFactList);
 	}
 
 	void RegisterMenu()

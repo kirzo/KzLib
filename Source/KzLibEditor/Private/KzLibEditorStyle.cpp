@@ -2,6 +2,10 @@
 
 #include "KzLibEditorStyle.h"
 
+#include "Styling/AppStyle.h"
+#include "Styling/SlateTypes.h"
+#include "Styling/StyleColors.h"
+
 FKzLibEditorStyle::FKzLibEditorStyle()
 	: TKzEditorStyle_Base(FName("KzLibEditorStyle"))
 {
@@ -58,10 +62,47 @@ FKzLibEditorStyle::FKzLibEditorStyle()
 	SetIcon("KzFactPreset", TEXT("Facts"));
 	SetThumbnail("KzFactPreset", TEXT("FactsColor"));
 
-	// Facts button of the level editor toolbar
+	// My Facts, in the level editor toolbar
 	const FLinearColor FactColor(FColor::FromHex("#5FC4C6"));
 	Set("KzFacts.Color", FactColor);
 	Set("KzFacts.Badge", new FSlateRoundedBoxBrush(FactColor, 7.0f));
+	Set("KzFacts.Menu", new FSlateRoundedBoxBrush(FStyleColors::Panel, 0.0f, FStyleColors::DropdownOutline, 1.0f));
+	Set("KzFacts.Card", new FSlateRoundedBoxBrush(FStyleColors::Header, 4.0f));
+	Set("KzFacts.CardStripe", new FSlateRoundedBoxBrush(FLinearColor::White, FVector4(4.0f, 0.0f, 0.0f, 4.0f)));
+	Set("KzFacts.MapCard", new FSlateRoundedBoxBrush(FStyleColors::Transparent, 4.0f, FStyleColors::Header, 1.0f));
+	Set("KzFacts.Stepper", new FSlateRoundedBoxBrush(FStyleColors::Input, 4.0f, FStyleColors::InputOutline, 1.0f));
+	Set("KzFacts.Count", FEditableTextBoxStyle(FAppStyle::Get().GetWidgetStyle<FEditableTextBoxStyle>("NormalEditableTextBox"))
+		.SetBackgroundImageNormal(FSlateNoResource())
+		.SetBackgroundImageHovered(FSlateNoResource())
+		.SetBackgroundImageFocused(FSlateNoResource())
+		.SetBackgroundImageReadOnly(FSlateNoResource())
+		.SetPadding(FMargin(0.0f)));
+
+	const FSlateVectorImageBrush SwitchOn(RootToContentDir(TEXT("Icons/SwitchOn"), TEXT(".svg")), FVector2D(28.0f, 15.0f));
+	const FSlateVectorImageBrush SwitchOff(RootToContentDir(TEXT("Icons/SwitchOff"), TEXT(".svg")), FVector2D(28.0f, 15.0f));
+	Set("KzFacts.Switch", FCheckBoxStyle(FAppStyle::Get().GetWidgetStyle<FCheckBoxStyle>("Checkbox"))
+		.SetCheckedImage(SwitchOn)
+		.SetCheckedHoveredImage(SwitchOn)
+		.SetCheckedPressedImage(SwitchOn)
+		.SetUncheckedImage(SwitchOff)
+		.SetUncheckedHoveredImage(SwitchOff)
+		.SetUncheckedPressedImage(SwitchOff)
+		.SetBackgroundImage(FSlateNoResource())
+		.SetBackgroundHoveredImage(FSlateNoResource())
+		.SetBackgroundPressedImage(FSlateNoResource())
+		.SetPadding(FMargin(0.0f)));
+
+	const auto DashedFrame = [this](const FSlateColor& Color)
+	{
+		return FSlateVectorImageBrush(RootToContentDir(TEXT("Icons/DashedFrame"), TEXT(".svg")), FVector2D(410.0f, 30.0f), Color);
+	};
+	Set("KzFacts.Add", FButtonStyle(FAppStyle::Get().GetWidgetStyle<FButtonStyle>("SimpleButton"))
+		.SetNormal(DashedFrame(FStyleColors::DropdownOutline))
+		.SetHovered(DashedFrame(FStyleColors::Hover2))
+		.SetPressed(DashedFrame(FStyleColors::Hover2))
+		.SetDisabled(DashedFrame(FStyleColors::DropdownOutline))
+		.SetNormalPadding(FMargin(0.0f))
+		.SetPressedPadding(FMargin(0.0f)));
 
 	Set("Kz.CardBorder", new FSlateRoundedBoxBrush(
 		FStyleColors::Header, CoreStyleConstants::InputFocusRadius,
