@@ -17,6 +17,4 @@ public:
 	/** The point of the story the map starts at, such as in a test map: each fact is raised to its count before any actor begins play. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Facts", meta = (ForceInlineRow))
 	TMap<FGameplayTag, int32> Facts;
-
-	virtual void NotifyBeginPlay() override;
 };

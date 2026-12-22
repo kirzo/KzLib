@@ -1,6 +1,7 @@
 // Copyright 2026 kirzo
 
 #include "Facts/KzFactSubsystem.h"
+#include "Actors/KzWorldSettings.h"
 #include "Facts/KzFactSettings.h"
 
 #include "AssetRegistry/IAssetRegistry.h"
@@ -240,12 +241,30 @@ void UKzFactSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 	FWorldDelegates::OnWorldCleanup.AddUObject(this, &UKzFactSubsystem::HandleWorldCleanup);
+	FWorldDelegates::OnWorldInitializedActors.AddUObject(this, &UKzFactSubsystem::HandleActorsInitialized);
 }
 
 void UKzFactSubsystem::Deinitialize()
 {
 	FWorldDelegates::OnWorldCleanup.RemoveAll(this);
+	FWorldDelegates::OnWorldInitializedActors.RemoveAll(this);
 	Super::Deinitialize();
+}
+
+void UKzFactSubsystem::HandleActorsInitialized(const FActorsInitializedParams& Params)
+{
+	const UWorld* World = Params.World;
+	if (!World || !World->IsGameWorld() || World->GetGameInstance() != GetGameInstance() || World->IsNetMode(NM_Client))
+	{
+		return;
+	}
+
+	const AKzWorldSettings* WorldSettings = Cast<AKzWorldSettings>(World->GetWorldSettings());
+	FKzFactSet MapFacts;
+	MapFacts.Mode = EKzFactSetMode::Raise;
+	MapFacts.Facts = WorldSettings ? WorldSettings->Facts : TMap<FGameplayTag, int32>();
+
+	ApplyFactSet(MapFacts, WorldSettings);
 }
 
 void UKzFactSubsystem::HandleWorldCleanup(UWorld* World, bool bSessionEnded, bool bCleanupResources)

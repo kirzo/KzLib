@@ -8,6 +8,8 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "KzFactSubsystem.generated.h"
 
+struct FActorsInitializedParams;
+
 KZLIB_API DECLARE_LOG_CATEGORY_EXTERN(LogKzFacts, Log, All);
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FKzFactChangedSignature, FGameplayTag, Fact, int32, OldCount, int32, NewCount);
@@ -108,6 +110,9 @@ private:
 
 	/** Removes the facts of Scope, without telling anyone. Transient facts are of no scope. */
 	void Clear(EKzSaveScope Scope);
+
+	/** A map is about to begin: raises the facts of its World Settings. */
+	void HandleActorsInitialized(const FActorsInitializedParams& Params);
 
 	/** The game's world goes: its transient facts go with it, without telling anyone, since whoever set them is going too. */
 	void HandleWorldCleanup(UWorld* World, bool bSessionEnded, bool bCleanupResources);
