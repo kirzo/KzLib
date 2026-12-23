@@ -301,45 +301,51 @@ TArray<FVector> UKzGeomLibrary::GetFibonacciSpherePoints(int32 NumSamples, float
 	return Points;
 }
 
+namespace
+{
+	/** Halves a stretch of a spline until its pieces are flat enough, and adds where each starts. */
+	void AddFlatSplinePieces(const USplineComponent& Spline, ESplineCoordinateSpace::Type Space, float StartKey, float EndKey, float DistanceThreshold, int32 Depth, TArray<FVector>& Polygon)
+	{
+		const FVector Start = Spline.GetLocationAtSplineInputKey(StartKey, Space);
+		const FVector End = Spline.GetLocationAtSplineInputKey(EndKey, Space);
+		const float MiddleKey = (StartKey + EndKey) * 0.5f;
+		const FVector Middle = Spline.GetLocationAtSplineInputKey(MiddleKey, Space);
+		const FVector Tangent = Spline.GetTangentAtSplineInputKey(MiddleKey, Space).GetSafeNormal();
+
+		// The middle of an S is on its chord too: only its direction there tells. Points of constant type have none
+		const bool bFlat = Kz::Geom::DistanceToLine(Start, End, Middle) < DistanceThreshold && (Tangent.IsZero() || ((End - Start).GetSafeNormal() | Tangent) > 0.9988f);
+		if (bFlat || Depth <= 0)
+		{
+			Polygon.Add(Start);
+			return;
+		}
+
+		AddFlatSplinePieces(Spline, Space, StartKey, MiddleKey, DistanceThreshold, Depth - 1, Polygon);
+		AddFlatSplinePieces(Spline, Space, MiddleKey, EndKey, DistanceThreshold, Depth - 1, Polygon);
+	}
+}
+
 TArray<FVector> UKzGeomLibrary::SplineToPolygon(USplineComponent* SplineComponent, bool bWorldSpace, float DistanceThreshold)
 {
 	TArray<FVector> Polygon;
 	if (!SplineComponent) return Polygon;
 
-	const ESplineCoordinateSpace::Type CoordinateSpace = bWorldSpace ? ESplineCoordinateSpace::World : ESplineCoordinateSpace::Local;
+	const ESplineCoordinateSpace::Type Space = bWorldSpace ? ESplineCoordinateSpace::World : ESplineCoordinateSpace::Local;
 
-	float IntervalMin = 0.0f;
-	float IntervalMax = 1.0f;
-
-	// Loop protection in case of extremely tight curves or tiny thresholds
-	int32 MaxIterations = 10000;
-
-	while (IntervalMin < IntervalMax && MaxIterations-- > 0)
+	// Point by point, so corners stay
+	const int32 NumPoints = SplineComponent->GetNumberOfSplinePoints();
+	const int32 NumSegments = SplineComponent->GetNumberOfSplineSegments();
+	for (int32 Segment = 0; Segment < NumSegments; ++Segment)
 	{
-		const FVector A = SplineComponent->GetLocationAtTime(IntervalMin, CoordinateSpace, true);
-		const FVector B = SplineComponent->GetLocationAtTime(IntervalMax, CoordinateSpace, true);
+		// The one that closes a loop has no point at its end
+		const float StartKey = SplineComponent->GetInputKeyValueAtSplinePoint(Segment);
+		const float EndKey = Segment + 1 < NumPoints ? SplineComponent->GetInputKeyValueAtSplinePoint(Segment + 1) : StartKey + 1.0f;
+		AddFlatSplinePieces(*SplineComponent, Space, StartKey, EndKey, DistanceThreshold, 8, Polygon);
+	}
 
-		const float IntervalMid = (IntervalMin + IntervalMax) * 0.5f;
-		const FVector P = SplineComponent->GetLocationAtTime(IntervalMid, CoordinateSpace, true);
-
-		const FVector Dir = (B - A).GetSafeNormal();
-		const FVector Tan = SplineComponent->GetTangentAtTime(IntervalMid, CoordinateSpace, true).GetSafeNormal();
-
-		const float Dist = Kz::Geom::DistanceToLine(A, B, P);
-
-		// If the midpoint is close enough to the chord, and the tangent aligns with the direction, it's flat enough
-		if (Dist < DistanceThreshold && (Dir | Tan) > 0.9988f)
-		{
-			IntervalMin = IntervalMax;
-			IntervalMax = 1.0f;
-
-			Polygon.Add(P);
-		}
-		else
-		{
-			// Needs more detail, subdivide the interval
-			IntervalMax = IntervalMid;
-		}
+	if (!SplineComponent->IsClosedLoop() && NumPoints > 0)
+	{
+		Polygon.Add(SplineComponent->GetLocationAtSplinePoint(NumPoints - 1, Space));
 	}
 	return Polygon;
 }
