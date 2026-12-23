@@ -58,6 +58,15 @@ public:
 		return ObjectClass->IsChildOf(T::StaticClass());
 	}
 
+	/** The new object takes a free name: the engine would rename the one in the way, and the instances of a template find their objects by name. */
+	virtual void UpdateObjectName(UClass* ObjectClass, UObject* InParent, FName& InOutObjName) override
+	{
+		if (FindObjectFast<UObject>(InParent, InOutObjName))
+		{
+			InOutObjName = MakeUniqueObjectName(InParent, ObjectClass);
+		}
+	}
+
 	virtual void ProcessConstructedObject(UObject* InCreatedObject) override
 	{
 		if (T* Cast = ::Cast<T>(InCreatedObject))
