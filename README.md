@@ -160,7 +160,7 @@ A type-safe schema-validated database for tag-driven gameplay data, built on `FI
 ### Spline Tools
 
 - **`AKzSplineActor`** — drop-in actor that contains a single `USplineComponent`. Provides a `GroundSpline()` callable that line-traces every spline point downward and snaps it to static geometry.
-- **`UKzSplineAreaComponent`** — closed-loop spline that defines a 2D polygonal area: adaptive sampling (`SplineToPolygon`), polygon simplification, point-inside test (with AABB rejection), random point sampling, and closest-point-on-area.
+- **`UKzSplineAreaComponent`** — closed-loop spline that defines a 2D polygonal area: adaptive sampling that keeps its corners (`SplineToPolygon`), point-inside test and closest-point-on-area, both with an optional margin from the edge, and random point sampling. It follows changes to the spline and the component by itself.
 - **`AKzAreaNetwork`** — composes an additive base spline area with `FKzAreaModifier` entries (`Add` / `Subtract`) to build CSG-style shapes from multiple `UKzSplineAreaComponent`s. `IsPointInside` and rejection-sampling `GetRandomPointInside`.
 - **`UKzSplineFollowerComponent`** — moves any `SceneComponent` along a `USplineComponent`. Supports closed-loop, ping-pong, and one-shot modes; replicated `Speed` and `CurrentDistance`; events for `OnDirectionChanged`, `OnSplineEndReached`, `OnSplineLoopCompleted`; injects kinematic velocity for physics correctness; can preview-tick in the editor. With `bBrake` (on by default) it brakes onto the spline's ends and enabled limits and pulls away from them (`BrakeDeceleration`, `PullAwayAcceleration`); in Speed mode it also eases into speed changes and turns smoothly when ping-ponging.
 
