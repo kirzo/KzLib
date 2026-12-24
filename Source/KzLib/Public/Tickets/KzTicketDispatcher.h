@@ -164,7 +164,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "KzLib|Tickets")
 	bool IsRunning() const { return bRunning; }
 
-	/** Hands out tickets of a type now, without waiting for its turn, such as tickets given back unused. */
+	/** Hands out tickets of a type now, such as ones given back unused. If anyone gets them it counts as its turn, and the next is an interval away. */
 	UFUNCTION(BlueprintCallable, Category = "KzLib|Tickets")
 	void DispatchNow(UPARAM(meta = (Categories = "Ticket")) FGameplayTag Type);
 
@@ -184,7 +184,9 @@ private:
 	};
 
 	double GetTime() const;
-	void Dispatch(FGameplayTag Type);
+
+	/** False if nobody got any. */
+	bool Dispatch(FGameplayTag Type);
 
 	UPROPERTY()
 	TObjectPtr<UKzTicketPool> Pool;

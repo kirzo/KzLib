@@ -130,7 +130,15 @@ void UKzTicketDispatcher::Stop()
 
 void UKzTicketDispatcher::DispatchNow(FGameplayTag Type)
 {
-	Dispatch(Type);
+	if (!Dispatch(Type))
+	{
+		return;
+	}
+
+	if (const FFloatInterval* Interval = Settings.Intervals.Find(Type))
+	{
+		NextDispatch.Add(Type, GetTime() + RandRange(*Interval));
+	}
 }
 
 UWorld* UKzTicketDispatcher::GetWorld() const
@@ -172,11 +180,11 @@ double UKzTicketDispatcher::GetTime() const
 	return World ? World->GetTimeSeconds() : FPlatformTime::Seconds();
 }
 
-void UKzTicketDispatcher::Dispatch(FGameplayTag Type)
+bool UKzTicketDispatcher::Dispatch(FGameplayTag Type)
 {
 	if (!Pool)
 	{
-		return;
+		return false;
 	}
 
 	Participants.RemoveAll([](const FParticipant& Entry) { return !Entry.Object.IsValid(); });
@@ -278,4 +286,5 @@ void UKzTicketDispatcher::Dispatch(FGameplayTag Type)
 			IKzTicketParticipant::Execute_OnTicketsGranted(Object, Choice.Option, Choice.Handle);
 		}
 	}
+	return !Chosen.IsEmpty();
 }
