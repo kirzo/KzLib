@@ -68,6 +68,7 @@ KzLib ships as a multi-module Unreal plugin so you only pay for what you use:
 |--------------------|---------------|--------------------------------------------------------------------------------------------------|
 | **`KzLib`**        | Runtime       | Core: math, geometry, collision, spatial, containers, database, components, serialization, etc. |
 | **`KzLibECS`**     | Runtime       | Lightweight ECS (Entity, Storage, Registry, View, System) built on `THandleArray`.              |
+| **`KzCinematics`** | Runtime       | Level sequences as cinematics: cut, blend or fade in and out. |
 | **`KzGraph`**      | Runtime       | Base of graph assets (`UKzGraph`, `FKzGraphNode`): nodes compiled into one block of memory and flat link arrays, read by index. |
 | **`KzLibEditor`**  | Editor        | Property customizations, asset editors, component visualizers, validators, Slate widgets.        |
 | **`KzGraphEditor`**| Editor        | Shared asset editor for any `UKzGraph`: graph schema, compiler, search, validation panel and an optional preview viewport. `UKzGraphEditingLibrary` builds and reads graphs from Python or Editor Utility Blueprints, and `Content/Python/kz_graph_toolset` offers it as tools to the editor's MCP server when Epic's Toolset Registry is enabled. |
@@ -186,6 +187,14 @@ A small, fast ECS sitting on top of `THandleArray`:
 - **`Kz::ECS::Registry`** — owns entities and component storages, picks the smallest matching storage as the iteration base.
 - **`Kz::ECS::TView<bConst, Included…, Excluded…>`** — typed iteration with `for (auto [e, pos, vel] : registry.View<Position, Velocity>())`, structured bindings, `Exclude<>()` chaining, and `ParallelForEach`.
 - **`Kz::ECS::ISystem`** + **`Kz::ECS::SystemGroup`** — minimal scheduler so you can compose systems and update them in order with a single `DeltaTime`.
+
+### Cinematics
+
+`KzCinematics` takes a Level Sequence in and out of gameplay:
+
+- **`FKzCinematicTransition`** — *Cut*, *Blend* (the camera travels from one view to the other) or *Fade* (to black and back), with its seconds.
+- **`UKzCinematicPlayer`** — plays a sequence with an *Enter* and an *Exit*, and tells once when both are over. A blend out goes to the camera gameplay uses at that moment, not to the one it left.
+- **`KzCinematicView`** — the blend and the fade on their own, for code with its own sequence player.
 
 ### Shaders
 
@@ -334,6 +343,7 @@ KzLib/
 │   │       ├── KzEcsSystem.h
 │   │       ├── KzEcsSystemGroup.h
 │   │       └── KzEcsView.h
+│   ├── KzCinematics/       # Runtime cinematics: transitions, player
 │   ├── KzGraph/            # Runtime graph asset base (UKzGraph, FKzGraphNode)
 │   ├── KzGraphEditor/      # Editor for any UKzGraph (schema, compiler, preview)
 │   ├── KzLibEditor/        # Editor module (customizations, asset editors, widgets, validation)

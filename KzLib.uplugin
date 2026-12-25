@@ -32,6 +32,11 @@
 			"LoadingPhase": "Default"
 		},
 		{
+			"Name": "KzCinematics",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		},
+		{
 			"Name": "KzLibUncooked",
 			"Type": "UncookedOnly",
 			"LoadingPhase": "PreDefault"
