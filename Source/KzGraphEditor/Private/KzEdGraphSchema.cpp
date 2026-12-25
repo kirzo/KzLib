@@ -501,6 +501,10 @@ UKzEdGraphNode* UKzEdGraphSchema::CreateNode(UEdGraph& Graph, const TInstancedSt
 	FGraphNodeCreator<UKzEdGraphNode> Creator(Graph);
 	UKzEdGraphNode* EdNode = Creator.CreateNode(bSelect);
 	EdNode->Node = Node;
+	if (EdNode->Node.IsValid())
+	{
+		EdNode->Node.GetMutable().OnCreated();
+	}
 
 	// Instanced objects made elsewhere, such as by UKzGraph::MakeNodeForAsset, belong to the new node.
 	KzGraphEditor::DuplicateObjects(EdNode->Node.GetScriptStruct(), EdNode->Node.GetMutableMemory(), *EdNode, [EdNode](const FObjectProperty& Property, const UObject& Object)

@@ -58,6 +58,9 @@ struct KZGRAPH_API FKzGraphNode
 
 	virtual void Validate(TArray<FKzValidationIssue>& OutIssues) const {}
 
+	/** Just added to a graph by the user: the place for what new nodes start with and the ones saved before did not. */
+	virtual void OnCreated() {}
+
 	/** After an edit in Details, before the pins are rebuilt: the place to keep ids unique. */
 	virtual void PostEditChange() {}
 	virtual bool CanUserDelete() const { return true; }
