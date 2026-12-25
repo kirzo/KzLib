@@ -68,7 +68,7 @@ KzLib ships as a multi-module Unreal plugin so you only pay for what you use:
 |--------------------|---------------|--------------------------------------------------------------------------------------------------|
 | **`KzLib`**        | Runtime       | Core: math, geometry, collision, spatial, containers, database, components, serialization, etc. |
 | **`KzLibECS`**     | Runtime       | Lightweight ECS (Entity, Storage, Registry, View, System) built on `THandleArray`.              |
-| **`KzCinematics`** | Runtime       | Level sequences as cinematics: cut, blend or fade in and out. |
+| **`KzCinematics`** | Runtime       | Level sequences as cinematics: cut, blend or fade in and out, and the game's own characters acting in them. |
 | **`KzGraph`**      | Runtime       | Base of graph assets (`UKzGraph`, `FKzGraphNode`): nodes compiled into one block of memory and flat link arrays, read by index. |
 | **`KzLibEditor`**  | Editor        | Property customizations, asset editors, component visualizers, validators, Slate widgets.        |
 | **`KzGraphEditor`**| Editor        | Shared asset editor for any `UKzGraph`: graph schema, compiler, search, validation panel and an optional preview viewport. `UKzGraphEditingLibrary` builds and reads graphs from Python or Editor Utility Blueprints, and `Content/Python/kz_graph_toolset` offers it as tools to the editor's MCP server when Epic's Toolset Registry is enabled. |
@@ -190,11 +190,13 @@ A small, fast ECS sitting on top of `THandleArray`:
 
 ### Cinematics
 
-`KzCinematics` takes a Level Sequence in and out of gameplay:
+`KzCinematics` takes a Level Sequence in and out of gameplay, and lets it use the characters of the game instead of copies:
 
 - **`FKzCinematicTransition`** — *Cut*, *Blend* (the camera travels from one view to the other) or *Fade* (to black and back), with its seconds.
 - **`UKzCinematicPlayer`** — plays a sequence with an *Enter* and an *Exit*, and tells once when both are over. A blend out goes to the camera gameplay uses at that moment, not to the one it left.
 - **`KzCinematicView`** — the blend and the fade on their own, for code with its own sequence player.
+- **Kz Character** (`UKzCharacterBinding`) — a Sequencer binding: a copy previews it in the editor, and in game it is the player's pawn or the actor with a *Tag*. In Sequencer, **Convert Selected Binding(s) To… → Kz Character**.
+- **`IKzCinematicActor`** — implemented by an actor that can act: it is told when a sequence takes it, when a Transform track places it and when it is given back.
 
 ### Shaders
 
@@ -343,7 +345,7 @@ KzLib/
 │   │       ├── KzEcsSystem.h
 │   │       ├── KzEcsSystemGroup.h
 │   │       └── KzEcsView.h
-│   ├── KzCinematics/       # Runtime cinematics: transitions, player
+│   ├── KzCinematics/       # Runtime cinematics: transitions, player, Kz Character binding
 │   ├── KzGraph/            # Runtime graph asset base (UKzGraph, FKzGraphNode)
 │   ├── KzGraphEditor/      # Editor for any UKzGraph (schema, compiler, preview)
 │   ├── KzLibEditor/        # Editor module (customizations, asset editors, widgets, validation)

@@ -1,6 +1,7 @@
 // Copyright 2026 kirzo
 
 #include "KzCinematicPlayer.h"
+#include "KzActingSubsystem.h"
 #include "KzCinematicView.h"
 #include "Engine/World.h"
 #include "LevelSequence.h"
@@ -102,6 +103,7 @@ void UKzCinematicPlayer::Leave()
 	if (BlendTime > 0.0f)
 	{
 		KzCinematicView::BlendFromHere(this, BlendTime);
+		UKzActingSubsystem::KeepActing(SequencePlayer, BlendTime);
 		StopSequence();
 		GetWorld()->GetTimerManager().SetTimer(Timer, FTimerDelegate::CreateUObject(this, &UKzCinematicPlayer::End, true), BlendTime, false);
 	}
