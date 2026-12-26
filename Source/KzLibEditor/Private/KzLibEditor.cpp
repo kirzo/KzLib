@@ -44,6 +44,7 @@
 #include "Facts/KzFactToolbar.h"
 
 #include "MetaData/KzMetaDataCustomizations.h"
+#include "Customizations/KzShowUnitsCustomization.h"
 
 #define LOCTEXT_NAMESPACE "FKzLibEditorModule"
 
@@ -108,6 +109,7 @@ void FKzLibEditorModule::OnStartupModule()
 		.SetGroup(WorkspaceMenu::GetMenuStructure().GetToolsCategory())
 		.SetIcon(FSlateIcon(FKzLibEditorStyle::Get().GetStyleSetName(), "ClassIcon.KzDatabaseAsset"));
 
+	KzShowUnits::Register();
 	KzMetaData::Register();
 	KzFactToolbar::Register();
 }
@@ -116,6 +118,7 @@ void FKzLibEditorModule::OnShutdownModule()
 {
 	KzFactToolbar::Unregister();
 	KzMetaData::Unregister();
+	KzShowUnits::Unregister();
 
 	if (FSlateApplication::IsInitialized())
 	{

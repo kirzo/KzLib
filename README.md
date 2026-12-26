@@ -215,6 +215,7 @@ The plugin ships a `Shaders/` folder mapped to `/KzLib` at module startup so you
   - `FKzParamDefCustomization` — pin-type selector backed by a custom `UKzParamDefSchema` that filters out unsupported types (Interfaces, Maps, Sets).
   - `FKzDatabaseCustomization` / `FKzDatabaseItemCustomization` — auto-syncs item schemas when the type changes; supports `FixedType` and `NoArrays` metadata.
   - `FKzComponentReferenceCustomization` — full component/socket picker that walks BP CDOs, traverses `ChildActorComponent`s with dot-notation, validates against `AllowedClasses` / `MustImplement` metadata, and shows inline warnings when a component or socket can't be resolved.
+  - `ShowUnits` metadata — a `FVector` or `FRotator` property shows its `Units` in its row, as in `meta = (ShowUnits, Units = "Hertz")`. The engine shows none on a vector, and always degrees on a rotator.
 - **Asset workflow**:
   - `UKzDatabaseAssetFactory` — Content Browser entry under the "KzLib" category.
   - `FKzArrayAssetEditor` — generic, reusable asset toolkit with **four panels**: Asset Details, Array Stack (the property stack), Element Details, and **Validation**. Drives the editor experience for any asset whose primary content is a single array property.

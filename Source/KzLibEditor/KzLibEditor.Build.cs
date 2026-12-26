@@ -25,6 +25,7 @@ public class KzLibEditor : ModuleRules
 				"UnrealEd",
 				"Projects",
 				"PropertyEditor",
+				"DetailCustomizations",
 				"BlueprintGraph",
 				"GraphEditor",
 				"KismetWidgets",
