@@ -72,6 +72,11 @@ FText UKzCharacterBinding::GetBindingTypePrettyName() const
 	return LOCTEXT("PrettyName", "Kz Character");
 }
 
+FSlateIcon UKzCharacterBinding::GetBindingTrackCustomIconOverlay() const
+{
+	return FSlateIcon("KzLibEditorStyle", "KzCharacterBinding.Overlay");
+}
+
 FText UKzCharacterBinding::GetBindingTrackIconTooltip() const
 {
 	return LOCTEXT("Tooltip", "In game this is the player's own character, or the actor with its tag. Here it is a copy to preview it.");

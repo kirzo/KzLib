@@ -29,6 +29,7 @@ public:
 
 #if WITH_EDITOR
 	virtual FText GetBindingTypePrettyName() const override;
+	virtual FSlateIcon GetBindingTrackCustomIconOverlay() const override;
 	virtual FText GetBindingTrackIconTooltip() const override;
 #endif
 

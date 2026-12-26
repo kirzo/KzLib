@@ -62,6 +62,10 @@ FKzLibEditorStyle::FKzLibEditorStyle()
 	SetIcon("KzFactPreset", TEXT("Facts"));
 	SetThumbnail("KzFactPreset", TEXT("FactsColor"));
 
+	// Kz Character in Sequencer. Its overlay has a background, to hide the icon of the character's class under it
+	SetIcon("KzCharacterBinding", TEXT("KzCharacterBinding"));
+	Set("KzCharacterBinding.Overlay", new FSlateVectorImageBrush(RootToContentDir(TEXT("Icons/KzCharacterBindingOverlay"), TEXT(".svg")), FVector2D(16.0f, 16.0f)));
+
 	// My Facts, in the level editor toolbar
 	const FLinearColor FactColor(FColor::FromHex("#5FC4C6"));
 	Set("KzFacts.Color", FactColor);

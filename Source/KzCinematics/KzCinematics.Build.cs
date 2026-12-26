@@ -26,5 +26,10 @@ public class KzCinematics : ModuleRules
 				"LevelSequence"
 			}
 			);
+
+		if (Target.bBuildEditor)
+		{
+			PrivateDependencyModuleNames.Add("SlateCore");
+		}
 	}
 }
