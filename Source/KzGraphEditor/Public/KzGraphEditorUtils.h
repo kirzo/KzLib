@@ -21,6 +21,9 @@ DECLARE_DELEGATE_OneParam(FKzOnGraphNodeDoubleClicked, const UKzEdGraphNode&);
 
 namespace KzGraphEditor
 {
+	/** How wide nodes are down a vertical flow, two big grid cells, so the wires between nodes in line are straight at any zoom. Only a node's pins widen it; a long subtitle is cut. */
+	inline constexpr float VerticalNodeWidth = 256.0f;
+
 	/** Gives the nodes of Struct, and of the structs below it, a body under their title. A NodeWidth fixes how wide they are, so a long subtitle is cut instead of widening them. Domains register from their editor module. */
 	KZGRAPHEDITOR_API void RegisterNodeBody(const UScriptStruct* Struct, FKzOnMakeGraphNodeBody MakeBody, float NodeWidth = 0.0f);
 	KZGRAPHEDITOR_API void UnregisterNodeBody(const UScriptStruct* Struct);

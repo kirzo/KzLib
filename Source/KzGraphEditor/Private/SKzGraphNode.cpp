@@ -250,9 +250,6 @@ void SKzGraphNode::UpdateGraphNode()
 
 	const TSharedPtr<SNodeTitle> NodeTitle = SNew(SNodeTitle, GraphNode);
 
-	// A big grid cell wide at least, so short titles do not make thin nodes.
-	const float MinWidth = 8.0f * SNodePanel::GetSnapGridSize();
-
 	// A side without pins takes no room, so the title band can be the top or the bottom of the node.
 	const bool bHasInputs = GraphNode->Pins.ContainsByPredicate([](const UEdGraphPin* Pin) { return Pin->Direction == EGPD_Input; });
 	const bool bHasOutputs = GraphNode->Pins.ContainsByPredicate([](const UEdGraphPin* Pin) { return Pin->Direction == EGPD_Output; });
@@ -266,7 +263,7 @@ void SKzGraphNode::UpdateGraphNode()
 		.Padding(0.0f)
 		[
 			SNew(SBox)
-			.MinDesiredWidth(MinWidth)
+			.MinDesiredWidth(KzGraphEditor::VerticalNodeWidth)
 			[
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot()
@@ -280,40 +277,44 @@ void SKzGraphNode::UpdateGraphNode()
 				.AutoHeight()
 				.Padding(2.0f)
 				[
-					SNew(SOverlay)
-					+ SOverlay::Slot()
+					SNew(SBox)
+					.MaxDesiredWidth(KzGraphEditor::VerticalNodeWidth - 4.0f)
 					[
-						SNew(SKzGraphTitleBand)
-						.Color(this, &SKzGraphNode::GetBodyColor)
-					]
-					+ SOverlay::Slot()
-					.HAlign(HAlign_Center)
-					.Padding(FMargin(10.0f, 4.0f))
-					[
-						SNew(SHorizontalBox)
-						+ SHorizontalBox::Slot()
-						.AutoWidth()
-						.VAlign(VAlign_Center)
-						.Padding(0.0f, 0.0f, 4.0f, 0.0f)
+						SNew(SOverlay)
+						+ SOverlay::Slot()
 						[
-							CreateIconWidget()
+							SNew(SKzGraphTitleBand)
+							.Color(this, &SKzGraphNode::GetBodyColor)
 						]
-						+ SHorizontalBox::Slot()
-						.AutoWidth()
-						.VAlign(VAlign_Center)
+						+ SOverlay::Slot()
+						.HAlign(HAlign_Center)
+						.Padding(FMargin(10.0f, 4.0f))
 						[
-							SNew(SVerticalBox)
-							+ SVerticalBox::Slot()
-							.AutoHeight()
-							.HAlign(HAlign_Center)
+							SNew(SHorizontalBox)
+							+ SHorizontalBox::Slot()
+							.AutoWidth()
+							.VAlign(VAlign_Center)
+							.Padding(0.0f, 0.0f, 4.0f, 0.0f)
 							[
-								CreateTitleWidget(NodeTitle)
+								CreateIconWidget()
 							]
-							+ SVerticalBox::Slot()
-							.AutoHeight()
-							.HAlign(HAlign_Center)
+							+ SHorizontalBox::Slot()
+							.FillWidth(1.0f)
+							.VAlign(VAlign_Center)
 							[
-								NodeTitle.ToSharedRef()
+								SNew(SVerticalBox)
+								+ SVerticalBox::Slot()
+								.AutoHeight()
+								.HAlign(HAlign_Center)
+								[
+									CreateTitleWidget(NodeTitle)
+								]
+								+ SVerticalBox::Slot()
+								.AutoHeight()
+								.HAlign(HAlign_Center)
+								[
+									NodeTitle.ToSharedRef()
+								]
 							]
 						]
 					]
