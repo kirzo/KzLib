@@ -32,7 +32,7 @@ namespace
 
 		const float AnchorX = AnchorNode->NodePosX + AnchorPin->GetNodeOffset().X + AnchorPin->GetDesiredSize().X * 0.5f;
 		const float MovingX = MovingPin->GetNodeOffset().X + MovingPin->GetDesiredSize().X * 0.5f;
-		MovingNode->GetSchema()->SetNodePosition(MovingNode, FVector2f(AnchorX - MovingX, MovingNode->NodePosY));
+		MovingNode->GetSchema()->SetNodePosition(MovingNode, FVector2f(FMath::RoundToFloat(AnchorX - MovingX), MovingNode->NodePosY));
 		return true;
 	}
 
