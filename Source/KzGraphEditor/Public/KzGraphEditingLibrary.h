@@ -8,6 +8,10 @@
 #include "KzGraphEditingLibrary.generated.h"
 
 class UKzEdGraphNode;
+class UKzEdGraphNodeBase;
+class UKzEdGraphNode_GoTo;
+class UKzEdGraphNode_Label;
+class UKzEdGraphNode_Reroute;
 class UKzGraph;
 
 /**
@@ -21,8 +25,9 @@ class KZGRAPHEDITOR_API UKzGraphEditingLibrary : public UBlueprintFunctionLibrar
 	GENERATED_BODY()
 
 public:
+	/** Every node but the comments: reroutes, Labels and Go To nodes too. */
 	UFUNCTION(BlueprintCallable, Category = "KzGraph|Editing")
-	static TArray<UKzEdGraphNode*> GetNodes(UKzGraph* Graph);
+	static TArray<UKzEdGraphNodeBase*> GetNodes(UKzGraph* Graph);
 
 	/** The node of an entry, such as one of the inputs of a combo. Required entries the asset gained without being opened are made first. */
 	UFUNCTION(BlueprintCallable, Category = "KzGraph|Editing")
@@ -30,11 +35,11 @@ public:
 
 	/** The names of the node's outputs, or of its inputs. */
 	UFUNCTION(BlueprintCallable, Category = "KzGraph|Editing")
-	static TArray<FName> GetPinNames(UKzEdGraphNode* Node, bool bOutputs);
+	static TArray<FName> GetPinNames(UKzEdGraphNodeBase* Node, bool bOutputs);
 
 	/** The nodes an output leads to, in link order, through reroutes and Go To nodes. */
 	UFUNCTION(BlueprintCallable, Category = "KzGraph|Editing")
-	static TArray<UKzEdGraphNode*> GetLinkedNodes(UKzEdGraphNode* Node, FName Output);
+	static TArray<UKzEdGraphNode*> GetLinkedNodes(UKzEdGraphNodeBase* Node, FName Output);
 
 	/** Adds a node of a struct the graph takes, with its corner at Position. */
 	UFUNCTION(BlueprintCallable, Category = "KzGraph|Editing")
@@ -44,16 +49,32 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "KzGraph|Editing")
 	static UKzEdGraphNode* AddNodeForAsset(UKzGraph* Graph, UObject* Asset, FVector2D Position);
 
+	/** Adds a dot to bend a wire through: link the output to it, and it to the input. */
+	UFUNCTION(BlueprintCallable, Category = "KzGraph|Editing")
+	static UKzEdGraphNode_Reroute* AddReroute(UKzGraph* Graph, FVector2D Position);
+
+	/** Adds a place Go To nodes lead to, with a name no other Label or Entry has. */
+	UFUNCTION(BlueprintCallable, Category = "KzGraph|Editing")
+	static UKzEdGraphNode_Label* AddLabel(UKzGraph* Graph, FName Name, FVector2D Position);
+
+	/** Adds a node that leads on to a Label or an Entry with no wire across the graph. */
+	UFUNCTION(BlueprintCallable, Category = "KzGraph|Editing")
+	static UKzEdGraphNode_GoTo* AddGoTo(UKzGraph* Graph, FName Target, FVector2D Position);
+
+	/** Lines the links between the nodes up along the graph's flow, as selecting them and pressing Q does. The graph has to be on screen in its editor. */
+	UFUNCTION(BlueprintCallable, Category = "KzGraph|Editing")
+	static bool StraightenConnections(UKzGraph* Graph, const TArray<UKzEdGraphNodeBase*>& Nodes);
+
 	/** Removes a node and its links, unless the user couldn't delete it either, such as a required entry. */
 	UFUNCTION(BlueprintCallable, Category = "KzGraph|Editing")
-	static bool RemoveNode(UKzEdGraphNode* Node);
+	static bool RemoveNode(UKzEdGraphNodeBase* Node);
 
 	/** Links an output to an input as dragging a wire would: a pin that takes a single link swaps its old one. */
 	UFUNCTION(BlueprintCallable, Category = "KzGraph|Editing")
-	static bool Link(UKzEdGraphNode* From, FName Output, UKzEdGraphNode* To, FName Input);
+	static bool Link(UKzEdGraphNodeBase* From, FName Output, UKzEdGraphNodeBase* To, FName Input);
 
 	UFUNCTION(BlueprintCallable, Category = "KzGraph|Editing")
-	static bool Unlink(UKzEdGraphNode* From, FName Output, UKzEdGraphNode* To, FName Input);
+	static bool Unlink(UKzEdGraphNodeBase* From, FName Output, UKzEdGraphNodeBase* To, FName Input);
 
 	/** Compiles the graph into its asset, as the editor's Compile does, and returns its problems: any error means it failed. Saving compiles too. */
 	UFUNCTION(BlueprintCallable, Category = "KzGraph|Editing")
