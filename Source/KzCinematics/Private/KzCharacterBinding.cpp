@@ -57,6 +57,11 @@ AActor* UKzCharacterBinding::FindActor(const UWorld* World) const
 
 	for (TActorIterator<AActor> It(World); It; ++It)
 	{
+		if (!World->IsGameWorld() && It->ActorHasTag(TEXT("SequencerActor")))
+		{
+			continue;
+		}
+
 		const IGameplayTagAssetInterface* Tagged = Cast<IGameplayTagAssetInterface>(*It);
 		if (It->ActorHasTag(Tag.GetTagName()) || (Tagged && Tagged->HasMatchingGameplayTag(Tag)))
 		{

@@ -25,6 +25,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Character")
 	bool bTakesHits = false;
 
+	/** The player's pawn, or the actor of the world with Tag. Never a copy that Sequencer shows of it. */
+	AActor* FindActor(const UWorld* World) const;
+
 	virtual UClass* GetBoundObjectClass() const override;
 
 #if WITH_EDITOR
@@ -37,7 +40,4 @@ protected:
 	virtual FMovieSceneBindingResolveResult ResolveRuntimeBindingInternal(const FMovieSceneBindingResolveParams& ResolveParams, int32 BindingIndex, TSharedRef<const UE::MovieScene::FSharedPlaybackState> SharedPlaybackState) const override;
 	virtual void InitReplaceableBinding(UObject* SourceObject, UMovieScene& OwnerMovieScene) override {}
 	virtual TSubclassOf<UMovieSceneSpawnableBindingBase> GetInnerSpawnableClass() const override;
-
-private:
-	AActor* FindActor(const UWorld* World) const;
 };

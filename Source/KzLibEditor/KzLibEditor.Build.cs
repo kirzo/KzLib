@@ -40,7 +40,12 @@ public class KzLibEditor : ModuleRules
 				"KzLibUncooked",
 				"Kismet",
 				"DeveloperSettings",
-				"UMG"
+				"UMG",
+				"KzCinematics",
+				"MovieScene",
+				"MovieSceneTracks",
+				"Sequencer",
+				"SequencerCore"
 			});
 	}
 }

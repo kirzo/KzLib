@@ -43,6 +43,8 @@
 #include "Facts/KzFactTypes.h"
 #include "Facts/KzFactToolbar.h"
 
+#include "Cinematics/KzStagePreview.h"
+
 #include "MetaData/KzMetaDataCustomizations.h"
 #include "Customizations/KzShowUnitsCustomization.h"
 
@@ -112,10 +114,12 @@ void FKzLibEditorModule::OnStartupModule()
 	KzShowUnits::Register();
 	KzMetaData::Register();
 	KzFactToolbar::Register();
+	KzStagePreview::Register();
 }
 
 void FKzLibEditorModule::OnShutdownModule()
 {
+	KzStagePreview::Unregister();
 	KzFactToolbar::Unregister();
 	KzMetaData::Unregister();
 	KzShowUnits::Unregister();
