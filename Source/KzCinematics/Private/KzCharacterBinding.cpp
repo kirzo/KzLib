@@ -20,7 +20,13 @@ TSubclassOf<UMovieSceneSpawnableBindingBase> UKzCharacterBinding::GetInnerSpawna
 
 UClass* UKzCharacterBinding::GetBoundObjectClass() const
 {
-	return PreviewSpawnable ? PreviewSpawnable->GetBoundObjectClass() : Super::GetBoundObjectClass();
+#if WITH_EDITORONLY_DATA
+	if (PreviewSpawnable)
+	{
+		return PreviewSpawnable->GetBoundObjectClass();
+	}
+#endif
+	return Super::GetBoundObjectClass();
 }
 
 FMovieSceneBindingResolveResult UKzCharacterBinding::ResolveRuntimeBindingInternal(const FMovieSceneBindingResolveParams& ResolveParams, int32 BindingIndex, TSharedRef<const UE::MovieScene::FSharedPlaybackState> SharedPlaybackState) const
